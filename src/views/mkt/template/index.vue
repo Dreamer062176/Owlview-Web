@@ -108,7 +108,7 @@
 
       <div class="mt-4 border-t pt-3" style="border-color: var(--app-surface-border)">
         <a-button type="primary" size="large" block :loading="submitting" @click="handleSubmit">
-          提交 ffmpeg 渲染（冻结 10 点）
+          提交 ffmpeg 渲染（冻结 {{ templatePoints }} 点）
         </a-button>
       </div>
     </a-card>
@@ -131,7 +131,7 @@
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'template'">{{ templateName(record.templateId) }}</template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="jobColor[record.status] ?? 'default'">{{ record.status }}</a-tag>
+            <a-tag :color="jobColor[record.status] ?? 'default'">{{ jobStatusLabel[record.status] ?? record.status }}</a-tag>
           </template>
           <template v-else-if="column.key === 'actions'">
             <a-space v-if="record.resultUrl">
@@ -176,6 +176,7 @@ import {
 } from '@/api/mkt/m3';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
 import { listProducts } from '@/api/mkt/product';
+import { getQuotaPricing } from '@/api/mkt/quota';
 import type { PlatformTypeVO, ProductVO } from '@/api/mkt/types';
 import { uploadOss } from '@/api/system/oss';
 import QuickPublishDrawer from '../publish/QuickPublishDrawer.vue';
@@ -196,6 +197,14 @@ const jobColor: Record<string, string> = {
   succeeded: 'success',
   failed: 'error'
 };
+
+const jobStatusLabel: Record<string, string> = {
+  pending: '排队中',
+  rendering: '渲染中',
+  succeeded: '已完成',
+  failed: '渲染失败'
+};
+const templatePoints = ref(10);
 
 let renderPollTimer: ReturnType<typeof setInterval> | null = null;
 const stopRenderPolling = () => {
@@ -289,16 +298,18 @@ const openPublish = (row: RenderJobVO) => {
 };
 
 onMounted(async () => {
-  const [tRes, vRes, pRes, prodRes] = await Promise.all([
+  const [tRes, vRes, pRes, prodRes, priceRes] = await Promise.all([
     listTemplates(),
     listVoices(),
     listEnabledPlatformTypes(),
     listProducts({ pageNum: 1, pageSize: 50 }),
+    getQuotaPricing().catch(() => null),
     loadJobs()
   ]);
   templates.value = tRes.data ?? [];
   voices.value = vRes.data ?? [];
   platforms.value = pRes.data ?? [];
+  if (priceRes?.data?.templateRender) templatePoints.value = priceRes.data.templateRender;
   products.value = prodRes.data?.rows ?? [];
   if (templates.value.length > 0) form.templateId = templates.value[0].id;
   if (voices.value.length > 0) form.voiceKey = voices.value[0].voiceId;

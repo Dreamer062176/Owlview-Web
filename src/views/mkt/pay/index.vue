@@ -82,27 +82,91 @@
         </el-tab-pane>
 
         <el-tab-pane label="套餐充值" name="recharge">
-          <el-row v-if="payProducts.length > 0" :gutter="16">
-            <el-col v-for="pkg in payProducts" :key="pkg.id" :xs="24" :sm="12" :md="8" class="mb-4">
-              <el-card shadow="hover">
-                <div class="text-base font-medium">{{ pkg.name }}</div>
-                <div class="mt-2 text-2xl font-semibold text-primary">
-                  ¥{{ (pkg.priceFen / 100).toFixed(2) }}
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800/40">
+            <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+              <span>✦ 额度永久有效，支持团队成员共享</span>
+              <span>✦ 生成/渲染失败 100% 自动退还冻结额度</span>
+              <span>✦ 充值后支持在「订单与发票」开具企业发票</span>
+            </div>
+            <el-radio-group v-model="payProvider" size="small">
+              <el-radio-button value="wechat">微信支付</el-radio-button>
+              <el-radio-button value="alipay">支付宝</el-radio-button>
+            </el-radio-group>
+          </div>
+
+          <div v-if="payProducts.length > 0" class="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div
+              v-for="(pkg, idx) in payProducts"
+              :key="pkg.id"
+              class="pricing-card relative flex flex-col justify-between rounded-2xl border p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+              :class="
+                isRecommendedPkg(idx)
+                  ? 'border-[#1677ff] bg-gradient-to-b from-blue-50/70 via-white to-white shadow-md dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900'
+                  : 'border-slate-200/90 bg-white dark:border-slate-700/80 dark:bg-slate-900/60'
+              "
+            >
+              <div
+                v-if="isRecommendedPkg(idx)"
+                class="absolute -top-3 right-5 rounded-full bg-gradient-to-r from-[#1677ff] to-[#4096ff] px-3 py-0.5 text-xs font-medium text-white shadow-sm"
+              >
+                最受欢迎 · 性价比推荐
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ pkg.name }}</span>
+                  <span
+                    v-if="pkg.bonusPoints > 0"
+                    class="rounded-full bg-amber-500/12 px-2.5 py-0.5 text-xs font-medium text-amber-600"
+                  >
+                    多赠 {{ Math.round((pkg.bonusPoints * 100) / Math.max(1, pkg.points)) }}%
+                  </span>
                 </div>
-                <div class="mt-1 text-xs text-gray-500">
-                  到账 {{ pkg.points }} 点{{ pkg.bonusPoints > 0 ? ` + 赠 ${pkg.bonusPoints} 点` : '' }}
+
+                <div class="mt-4 flex items-baseline gap-1">
+                  <span class="text-base font-medium text-slate-500">¥</span>
+                  <span class="text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    {{ Math.floor(pkg.priceFen / 100) }}
+                  </span>
+                  <span class="text-sm font-medium text-slate-400">
+                    .{{ String(pkg.priceFen % 100).padStart(2, '0') }}
+                  </span>
+                  <span class="ml-2 text-xs text-slate-400">
+                    约 ¥{{ (pkg.priceFen / 100 / Math.max(1, pkg.points + pkg.bonusPoints)).toFixed(3) }}/点
+                  </span>
                 </div>
-                <el-button
-                  type="primary"
-                  class="mt-4 w-full"
-                  :loading="orderingId === pkg.id"
-                  @click="handleCreateOrder(pkg.id)"
-                >
-                  立即下单充值
-                </el-button>
-              </el-card>
-            </el-col>
-          </el-row>
+
+                <div class="mt-4 rounded-xl bg-slate-50/90 p-3.5 text-xs dark:bg-slate-800/50 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-500">总到账额度</span>
+                    <span class="text-sm font-semibold text-[#1677ff]">
+                      {{ (pkg.points + pkg.bonusPoints).toLocaleString() }} 点
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between text-slate-500">
+                    <span>基础 + 赠送</span>
+                    <span>{{ pkg.points.toLocaleString() }} 点{{ pkg.bonusPoints > 0 ? ` + 赠 ${pkg.bonusPoints.toLocaleString()} 点` : '' }}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-slate-500">
+                    <span>约可生成 AI 成片</span>
+                    <span class="font-medium text-slate-700 dark:text-slate-200">
+                      约 {{ Math.max(1, Math.floor((pkg.points + pkg.bonusPoints) / 20)) }} 条视频
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <el-button
+                :type="isRecommendedPkg(idx) ? 'primary' : 'default'"
+                size="large"
+                class="mt-6 !h-11 !w-full !rounded-xl !font-medium"
+                :loading="orderingId === pkg.id"
+                @click="handleCreateOrder(pkg.id)"
+              >
+                {{ isRecommendedPkg(idx) ? '立即充值（推荐）' : '立即下单充值' }}
+              </el-button>
+            </div>
+          </div>
           <el-empty v-else description="暂无上架充值套餐，请联系平台管理员配置" />
         </el-tab-pane>
 
@@ -219,8 +283,14 @@ const ledgerRows = ref<QuotaLedgerVO[]>([]);
 const payProducts = ref<PayProductVO[]>([]);
 const orderRows = ref<PayOrderVO[]>([]);
 const orderingId = ref<number | null>(null);
+const payProvider = ref<'wechat' | 'alipay'>('wechat');
 const invoiceDialogVisible = ref(false);
 const query = reactive({ pageNum: 1, pageSize: 20 });
+
+const isRecommendedPkg = (idx: number) => {
+  if (payProducts.value.length >= 3) return idx === 1;
+  return idx === 0;
+};
 
 const invoiceProfile = reactive({
   invoiceType: 'normal',
@@ -277,7 +347,7 @@ const loadAll = async () => {
 const handleCreateOrder = async (payProductId: number) => {
   orderingId.value = payProductId;
   try {
-    const res = await createPayOrder(payProductId, 'wechat');
+    const res = await createPayOrder(payProductId, payProvider.value);
     ElMessage.success(`已创建充值订单 ${res.data?.orderNo ?? ''}，等待支付渠道回调到账`);
     await loadOrders();
   } finally {

@@ -67,7 +67,7 @@
 
       <div class="mt-4 border-t pt-3" style="border-color: var(--app-surface-border)">
         <a-space wrap class="w-full justify-between">
-          <a-button type="primary" :loading="generating" @click="handleGenerate">AI 生成（5 点）</a-button>
+          <a-button type="primary" :loading="generating" @click="handleGenerate">AI 生成（{{ copyPoints }} 点）</a-button>
           <a-space>
             <a-button :loading="scanning" @click="handleScan">合规扫描</a-button>
             <a-button @click="handleCopyAll">复制</a-button>
@@ -120,6 +120,7 @@ import {
 } from '@/api/mkt/m2';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
 import { listProducts } from '@/api/mkt/product';
+import { getQuotaPricing } from '@/api/mkt/quota';
 import type { PlatformTypeVO, ProductVO } from '@/api/mkt/types';
 import QuickPublishDrawer from '../publish/QuickPublishDrawer.vue';
 
@@ -138,6 +139,7 @@ const hint = ref('');
 const generating = ref(false);
 const scanning = ref(false);
 const saving = ref(false);
+const copyPoints = ref(5);
 const publishVisible = ref(false);
 
 const form = reactive({
@@ -241,13 +243,15 @@ const handleSave = async () => {
 };
 
 onMounted(async () => {
-  const [pltRes, prodRes] = await Promise.all([
+  const [pltRes, prodRes, priceRes] = await Promise.all([
     listEnabledPlatformTypes(),
     listProducts({ pageNum: 1, pageSize: 50 }),
+    getQuotaPricing().catch(() => null),
     loadCopies()
   ]);
   platforms.value = pltRes.data ?? [];
   products.value = prodRes.data?.rows ?? [];
+  if (priceRes?.data?.copyGenerate) copyPoints.value = priceRes.data.copyGenerate;
   if (platforms.value.length > 0) form.platform = platforms.value[0].platformKey;
 });
 </script>

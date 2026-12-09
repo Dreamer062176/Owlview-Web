@@ -3,6 +3,23 @@ import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 import type { QuotaAdminAdjustBO, QuotaLedgerVO, QuotaSummaryVO } from './types';
 
+export interface QuotaPricingVO {
+  copyGenerate: number;
+  templateRender: number;
+  toolGenerate: number;
+  canvasNode: number;
+  aiScriptDefault: number;
+  aiVideoDefault: number;
+}
+
+/** 商家端查询全站统一耗点定价（由后台模型自主定价驱动） */
+export const getQuotaPricing = (): AxiosPromise<QuotaPricingVO> => {
+  return request({
+    url: '/mkt/quota/pricing',
+    method: 'get'
+  });
+};
+
 /** 商家端查询当前租户额度概览 */
 export const getQuotaSummary = (): AxiosPromise<QuotaSummaryVO> => {
   return request({

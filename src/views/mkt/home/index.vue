@@ -232,10 +232,14 @@
             <span class="font-mono text-xs opacity-65">#{{ record.id }}</span>
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.status === 'published' ? 'success' : 'processing'">{{ record.status }}</a-tag>
+            <a-tag :color="record.status === 'published' ? 'success' : record.status === 'failed' ? 'error' : 'processing'">
+              {{ publishStatusLabel[record.status] ?? record.status }}
+            </a-tag>
           </template>
           <template v-else-if="column.key === 'cartStatus'">
-            <a-tag :color="record.cartStatus === 'attached' ? 'success' : 'warning'">{{ record.cartStatus }}</a-tag>
+            <a-tag :color="record.cartStatus === 'attached' ? 'success' : record.cartStatus === 'failed' ? 'error' : 'warning'">
+              {{ cartStatusLabel[record.cartStatus] ?? record.cartStatus }}
+            </a-tag>
           </template>
           <template v-else-if="column.key === 'actions'">
             <a-tooltip title="查看发布详情">
@@ -354,6 +358,25 @@ const publishColumns = [
   { title: '创建时间', dataIndex: 'createTime', width: 175 },
   { title: '操作', key: 'actions', width: 100, align: 'right' as const }
 ];
+
+const publishStatusLabel: Record<string, string> = {
+  draft: '草稿',
+  ready: '就绪',
+  scheduled: '已排期',
+  submitting: '提交中',
+  pending_review: '平台审核中',
+  pending_api: '待手动发布',
+  exported: '已导出待发',
+  published: '已发布',
+  failed: '失败/驳回'
+};
+
+const cartStatusLabel: Record<string, string> = {
+  none: '无需挂车',
+  pending: '待挂车',
+  attached: '已挂车',
+  failed: '挂车失败'
+};
 
 const router = useRouter();
 const activeView = ref<'overview' | 'projects' | 'publish'>('overview');

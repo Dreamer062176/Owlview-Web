@@ -48,21 +48,33 @@
         <el-card shadow="never">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="font-medium">模型列表（启用前校验连通性）</span>
+              <span class="font-medium">模型列表与自主定价（启用前校验连通性）</span>
               <div v-if="currentChannel" class="flex gap-2">
                 <el-button size="small" @click="pullDialog = true">拉取模型</el-button>
-                <el-button size="small" type="primary" @click="modelDialog = true">新增模型</el-button>
+                <el-button size="small" type="primary" @click="openCreateModel">新增模型</el-button>
               </div>
             </div>
           </template>
           <el-table v-if="currentChannel" :data="models" border size="small">
-            <el-table-column prop="name" label="名称" />
-            <el-table-column prop="modelKey" label="Model Key" />
+            <el-table-column prop="name" label="名称" min-width="130" />
+            <el-table-column prop="modelKey" label="Model Key" min-width="140" />
             <el-table-column prop="capability" label="能力" width="85" />
-            <el-table-column prop="quotaWeight" label="点数" width="80" align="right" />
-            <el-table-column label="启用" width="80" align="center">
+            <el-table-column label="自主定价（点数/次）" width="190" align="center">
+              <template #default="{ row }">
+                <div class="flex items-center justify-center gap-1.5">
+                  <el-input-number v-model="row.quotaWeight" :min="1" :max="9999" size="small" class="!w-24" />
+                  <el-button link type="primary" size="small" @click="handleSaveRowPrice(row)">保存</el-button>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="启用" width="75" align="center">
               <template #default="{ row }">
                 <el-switch :model-value="row.enabled" @change="handleToggleModel(row, Boolean($event))" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="75" align="center">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="openEditModel(row)">编辑</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -77,10 +89,13 @@
         <el-form-item label="名称"><el-input v-model="channelForm.name" /></el-form-item>
         <el-form-item label="协议插件">
           <el-select v-model="channelForm.pluginKey" class="w-full">
-            <el-option label="openai" value="openai" />
-            <el-option label="doubao-video" value="doubao-video" />
-            <el-option label="kling" value="kling" />
-            <el-option label="hailuo" value="hailuo" />
+            <el-option label="openai（文本）" value="openai" />
+            <el-option label="openai-image（图片）" value="openai-image" />
+            <el-option label="doubao-image（豆包 Seedream 图片）" value="doubao-image" />
+            <el-option label="doubao-video（豆包视频）" value="doubao-video" />
+            <el-option label="doubao-audio（豆包语音）" value="doubao-audio" />
+            <el-option label="kling（可灵视频）" value="kling" />
+            <el-option label="hailuo（海螺视频）" value="hailuo" />
           </el-select>
         </el-form-item>
         <el-form-item label="Base URL"><el-input v-model="channelForm.baseUrl" placeholder="https://api.openai.com" /></el-form-item>
@@ -105,7 +120,7 @@
 
     <ModelPullDialog v-model="pullDialog" :channel="currentChannel" :secrets="secrets" @imported="reloadCurrent" />
 
-    <el-dialog v-model="modelDialog" title="新增模型" width="460px">
+    <el-dialog v-model="modelDialog" :title="editingModelId ? '编辑模型与定价' : '新增模型'" width="460px">
       <el-form :model="modelForm" label-width="95px">
         <el-form-item label="Model Key"><el-input v-model="modelForm.modelKey" /></el-form-item>
         <el-form-item label="上游模型 ID"><el-input v-model="modelForm.upstreamModel" /></el-form-item>
@@ -234,12 +249,46 @@ const handleProbe = async (channelId: number) => {
   }
 };
 
+const editingModelId = ref<number | undefined>(undefined);
+
+const openCreateModel = () => {
+  editingModelId.value = undefined;
+  Object.assign(modelForm, { modelKey: '', upstreamModel: '', name: '', capability: 'text', quotaWeight: 20 });
+  modelDialog.value = true;
+};
+
+const openEditModel = (row: AiModelVO) => {
+  editingModelId.value = row.id;
+  Object.assign(modelForm, {
+    modelKey: row.modelKey,
+    upstreamModel: row.upstreamModel,
+    name: row.name,
+    capability: row.capability,
+    quotaWeight: row.quotaWeight || 20
+  });
+  modelDialog.value = true;
+};
+
+const handleSaveRowPrice = async (row: AiModelVO) => {
+  await saveAiModel({
+    id: row.id,
+    channelId: row.channelId,
+    modelKey: row.modelKey,
+    upstreamModel: row.upstreamModel,
+    name: row.name,
+    capability: row.capability,
+    quotaWeight: Math.max(1, Number(row.quotaWeight) || 1),
+    enabled: row.enabled
+  });
+  ElMessage.success(`已更新「${row.name}」定价为 ${row.quotaWeight} 点/次`);
+};
+
 const submitModel = async () => {
   if (!currentChannel.value) return;
   submitting.value = true;
   try {
-    await saveAiModel({ channelId: currentChannel.value.id, ...modelForm });
-    ElMessage.success('模型已保存');
+    await saveAiModel({ id: editingModelId.value, channelId: currentChannel.value.id, ...modelForm });
+    ElMessage.success('模型与定价已保存');
     modelDialog.value = false;
     await selectChannel(currentChannel.value);
   } finally {

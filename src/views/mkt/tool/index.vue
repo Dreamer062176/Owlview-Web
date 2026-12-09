@@ -9,7 +9,7 @@
       <template #title>
         <div class="flex items-center justify-between">
           <span class="font-semibold">创作工具箱</span>
-          <a-tag color="orange">冻结 15 点</a-tag>
+          <a-tag color="orange">冻结 {{ toolPoints }} 点</a-tag>
         </div>
       </template>
 
@@ -77,7 +77,7 @@
 
       <div class="mt-4 border-t pt-3" style="border-color: var(--app-surface-border)">
         <a-button type="primary" size="large" block :loading="submitting" @click="handleGenerate">
-          提交生成（冻结 15 点）
+          提交生成（冻结 {{ toolPoints }} 点）
         </a-button>
       </div>
     </a-card>
@@ -112,7 +112,7 @@
                   {{ rec.status === 'failed' ? '生成失败，额度已退回' : 'AI 渲染生成中，自动轮询...' }}
                 </span>
                 <a-tag :color="statusColor[rec.status] ?? 'processing'" class="!absolute right-2 top-2">
-                  {{ rec.status }}
+                  {{ statusLabel[rec.status] ?? rec.status }}
                 </a-tag>
               </div>
             </template>
@@ -156,6 +156,7 @@ import {
   type GenAssetVO,
   type ToolVO
 } from '@/api/mkt/m2';
+import { getQuotaPricing } from '@/api/mkt/quota';
 import { uploadOss } from '@/api/system/oss';
 import QuickPublishDrawer from '../publish/QuickPublishDrawer.vue';
 
@@ -252,9 +253,21 @@ const openUrl = (url: string) => {
   window.open(url, '_blank');
 };
 
+const statusLabel: Record<string, string> = {
+  pending: '排队中',
+  queued: '排队中',
+  running: '生成中',
+  submitted: '已提交',
+  polling: '生成中',
+  succeeded: '已完成',
+  failed: '失败'
+};
+const toolPoints = ref(15);
+
 onMounted(async () => {
-  const [toolRes] = await Promise.all([listTools(), loadRecords()]);
+  const [toolRes, priceRes] = await Promise.all([listTools(), getQuotaPricing().catch(() => null), loadRecords()]);
   tools.value = toolRes.data ?? [];
+  if (priceRes?.data?.toolGenerate) toolPoints.value = priceRes.data.toolGenerate;
   if (tools.value.length > 0) activeTool.value = tools.value[0].toolKey;
 });
 

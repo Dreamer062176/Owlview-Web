@@ -77,7 +77,7 @@
           <div class="px-2 py-1 text-[11px] text-[var(--app-text-muted)]">添加节点到画布</div>
           <div class="owl-menu-row" @click="addNode('image_gen', '图片')">
             <span class="flex items-center gap-2"><PictureOutlined />图片生成</span>
-            <span class="opacity-50">15 点</span>
+            <span class="opacity-50">{{ canvasNodePoints }} 点</span>
           </div>
           <div class="owl-menu-row" @click="addNode('video_gen', '视频')">
             <span class="flex items-center gap-2"><VideoCameraOutlined />视频生成</span>
@@ -446,6 +446,7 @@ import {
   type CanvasVO
 } from '@/api/mkt/m3';
 import { listProducts } from '@/api/mkt/product';
+import { getQuotaPricing } from '@/api/mkt/quota';
 import type { ProductVO } from '@/api/mkt/types';
 import { uploadOss } from '@/api/system/oss';
 import { useSettingsStore } from '@/store/modules/settings';
@@ -466,6 +467,7 @@ const products = ref<ProductVO[]>([]);
 const tasks = ref<CanvasTaskVO[]>([]);
 const saving = ref(false);
 const runningAll = ref(false);
+const canvasNodePoints = ref(15);
 const runningNodeId = ref<string | null>(null);
 const selectedNodeId = ref<string | null>(null);
 const showMiniMap = ref(false);
@@ -910,8 +912,13 @@ const publishFromNode = (url?: string) => {
 };
 
 onMounted(async () => {
-  const [prodRes] = await Promise.all([listProducts({ pageNum: 1, pageSize: 50 }), loadList()]);
+  const [prodRes, priceRes] = await Promise.all([
+    listProducts({ pageNum: 1, pageSize: 50 }),
+    getQuotaPricing().catch(() => null),
+    loadList()
+  ]);
   products.value = prodRes.data?.rows ?? [];
+  if (priceRes?.data?.canvasNode) canvasNodePoints.value = priceRes.data.canvasNode;
 });
 
 onBeforeUnmount(() => {

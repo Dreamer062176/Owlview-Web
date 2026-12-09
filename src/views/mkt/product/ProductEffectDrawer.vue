@@ -49,10 +49,14 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status'">
-                <a-tag :color="record.status === 'published' ? 'success' : 'processing'">{{ record.status }}</a-tag>
+                <a-tag :color="record.status === 'published' ? 'success' : record.status === 'failed' ? 'error' : 'processing'">
+                  {{ publishStatusLabel[record.status] ?? record.status }}
+                </a-tag>
               </template>
               <template v-else-if="column.key === 'cartStatus'">
-                <a-tag :color="record.cartStatus === 'attached' ? 'success' : 'warning'">{{ record.cartStatus }}</a-tag>
+                <a-tag :color="record.cartStatus === 'attached' ? 'success' : record.cartStatus === 'failed' ? 'error' : 'warning'">
+                  {{ cartStatusLabel[record.cartStatus] ?? record.cartStatus }}
+                </a-tag>
               </template>
               <template v-else-if="column.key === 'action'">
                 <a-button type="link" size="small" @click="goPublishDetail(record.id)">查看/回填效果</a-button>
@@ -101,6 +105,25 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:visible': [value: boolean];
 }>();
+
+const publishStatusLabel: Record<string, string> = {
+  draft: '草稿',
+  ready: '就绪',
+  scheduled: '已排期',
+  submitting: '提交中',
+  pending_review: '平台审核中',
+  pending_api: '待手动发布',
+  exported: '已导出待发',
+  published: '已发布',
+  failed: '失败/驳回'
+};
+
+const cartStatusLabel: Record<string, string> = {
+  none: '无需挂车',
+  pending: '待挂车',
+  attached: '已挂车',
+  failed: '挂车失败'
+};
 
 const router = useRouter();
 const loading = ref(false);
