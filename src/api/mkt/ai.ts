@@ -205,7 +205,18 @@ export const pageAiCallLogs = (query: PageQuery): AxiosPromise<PageResult<AiCall
   request({ url: '/mkt/admin/ai/logs', method: 'get', params: query });
 
 // --- 商家端 /mkt/ai ---
+export interface AiQuoteVO {
+  scriptPoints: number;
+  videoPointsPerScript: number;
+  totalEstimatedPoints: number;
+}
 export const getAiStudioOptions = (): AxiosPromise<AiStudioOptionsVO> => request({ url: '/mkt/ai/options', method: 'get' });
+export const quoteAiGeneration = (data: {
+  textModel?: string;
+  videoModel?: string;
+  angleCount?: number;
+  hasRefVideo?: boolean;
+}): AxiosPromise<AiQuoteVO> => request({ url: '/mkt/ai/quote', method: 'post', data });
 export const pageAiProjects = (query: PageQuery): AxiosPromise<PageResult<AiProjectVO>> =>
   request({ url: '/mkt/ai/projects', method: 'get', params: query });
 export const createAiProject = (data: CreateAiProjectBO): AxiosPromise<number> =>

@@ -137,8 +137,12 @@ export const saveAdminTool = (data: Partial<ToolVO>): AxiosPromise<ToolVO> =>
   request({ url: '/mkt/admin/tools', method: 'post', data });
 export const pageToolRecords = (query: PageQuery): AxiosPromise<PageResult<GenAssetVO>> =>
   request({ url: '/mkt/tool/records', method: 'get', params: query });
-export const generateToolAsset = (data: { toolKey: string; modelKey?: string; prompt: string }): AxiosPromise<GenAssetVO> =>
-  request({ url: '/mkt/tool/generate', method: 'post', data });
+export const generateToolAsset = (data: {
+  toolKey: string;
+  modelKey?: string;
+  prompt: string;
+  refImageUrl?: string;
+}): AxiosPromise<GenAssetVO> => request({ url: '/mkt/tool/generate', method: 'post', data });
 
 export interface MktUserProfileVO {
   userId?: number;

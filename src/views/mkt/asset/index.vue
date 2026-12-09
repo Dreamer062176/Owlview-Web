@@ -4,7 +4,7 @@
       <template #title>
         <a-space>
           <span>作品库</span>
-          <a-tag>共 {{ rows.length }} 项</a-tag>
+          <a-tag>共 {{ total }} 项</a-tag>
         </a-space>
       </template>
       <template #extra>
@@ -69,7 +69,8 @@
                 </a-card-meta>
 
                 <template #actions>
-                  <a-button type="link" size="small" @click="openPublish(row)">直发</a-button>
+                  <a-button v-if="row.kind !== 'copy'" type="link" size="small" @click="openPublish(row)">直发</a-button>
+                  <a-button v-else type="link" size="small" @click="handleCopyTextAsset(row)">复制文案</a-button>
                   <a-button type="link" size="small" @click="handleShareAsset(row)">分享看稿</a-button>
                   <a-button v-if="row.url" type="link" size="small" @click="openUrl(resolveUrl(row.url))">下载</a-button>
                   <a-popconfirm title="确认删除该作品吗？" @confirm="handleDelete(row.id)">
@@ -104,6 +105,15 @@
           </template>
         </a-table>
       </a-spin>
+      <div v-if="total > pageSize" class="mt-4 flex justify-end">
+        <a-pagination
+          v-model:current="pageNum"
+          :page-size="pageSize"
+          :total="total"
+          show-less-items
+          @change="loadList"
+        />
+      </div>
     </a-card>
 
     <a-modal
@@ -161,6 +171,9 @@ const loading = ref(false);
 const viewMode = ref<'gallery' | 'table'>('gallery');
 const kindFilter = ref<string | undefined>(undefined);
 const rows = ref<AssetVO[]>([]);
+const total = ref(0);
+const pageNum = ref(1);
+const pageSize = 24;
 const publishVisible = ref(false);
 const selectedAsset = ref<AssetVO | null>(null);
 const videoDialogVisible = ref(false);
@@ -186,8 +199,9 @@ const parseExtraTitle = (row: AssetVO): string => {
 const loadList = async () => {
   loading.value = true;
   try {
-    const res = await pageAssets({ pageNum: 1, pageSize: 40, kind: kindFilter.value || undefined });
+    const res = await pageAssets({ pageNum: pageNum.value, pageSize, kind: kindFilter.value || undefined });
     rows.value = res.data?.rows ?? [];
+    total.value = res.data?.total ?? rows.value.length;
   } finally {
     loading.value = false;
   }
@@ -227,6 +241,16 @@ const handleShareAsset = async (row: AssetVO) => {
     message.success('已生成 7 天有效免登录看稿链接并复制到剪贴板');
   } catch {
     message.success(`看稿链接：${fullUrl}`);
+  }
+};
+
+const handleCopyTextAsset = async (row: AssetVO) => {
+  const title = parseExtraTitle(row);
+  try {
+    await navigator.clipboard.writeText(title);
+    message.success('已复制文案内容');
+  } catch {
+    message.info(title);
   }
 };
 

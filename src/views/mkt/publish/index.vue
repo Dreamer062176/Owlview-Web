@@ -58,7 +58,7 @@
         </a-tab-pane>
 
         <a-tab-pane key="calendar" tab="日历排期">
-          <a-calendar @select="quickVisible = true">
+          <a-calendar @select="handleSelectCalendarDate">
             <template #dateCellRender="{ current }">
               <div class="space-y-1 text-xs">
                 <div
@@ -76,7 +76,11 @@
       </a-tabs>
     </a-card>
 
-    <QuickPublishDrawer v-model:visible="quickVisible" @submitted="loadList" />
+    <QuickPublishDrawer
+      v-model:visible="quickVisible"
+      :default-scheduled-at="selectedScheduleAt"
+      @submitted="loadList"
+    />
   </div>
 </template>
 
@@ -147,6 +151,7 @@ const activeView = ref<'list' | 'calendar'>('list');
 const statusGroup = ref<'all' | 'todo' | 'running' | 'done'>('all');
 const loading = ref(false);
 const quickVisible = ref(false);
+const selectedScheduleAt = ref('');
 const rows = ref<PublishJobVO[]>([]);
 const calendarJobs = ref<PublishJobVO[]>([]);
 const total = ref(0);
@@ -255,6 +260,12 @@ const handleMarkCart = async (id: number) => {
   await markPublishCartAttached(id);
   message.success('已标记为已挂车');
   await loadList();
+};
+
+const handleSelectCalendarDate = (val: { format?: (fmt: string) => string }) => {
+  const day = typeof val?.format === 'function' ? val.format('YYYY-MM-DD') : '';
+  selectedScheduleAt.value = day ? `${day} 18:00:00` : '';
+  quickVisible.value = true;
 };
 
 onMounted(() => {

@@ -72,6 +72,7 @@
             <a-button :loading="scanning" @click="handleScan">合规扫描</a-button>
             <a-button @click="handleCopyAll">复制</a-button>
             <a-button type="dashed" :loading="saving" @click="handleSave">保存</a-button>
+            <a-button @click="publishVisible = true">带文案直发</a-button>
           </a-space>
         </a-space>
       </div>
@@ -95,6 +96,14 @@
         :custom-row="customRow"
       />
     </a-card>
+
+    <QuickPublishDrawer
+      v-model:visible="publishVisible"
+      :default-product-id="form.productId"
+      :default-title="form.title"
+      :default-body="form.body || form.voiceover"
+      :default-hashtags="form.hashtags ? form.hashtags.split(/[\s,#，]+/).filter(Boolean) : []"
+    />
   </div>
 </template>
 
@@ -112,6 +121,7 @@ import {
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
 import { listProducts } from '@/api/mkt/product';
 import type { PlatformTypeVO, ProductVO } from '@/api/mkt/types';
+import QuickPublishDrawer from '../publish/QuickPublishDrawer.vue';
 
 const columns = [
   { title: '平台', dataIndex: 'platform', width: 100 },
@@ -128,6 +138,7 @@ const hint = ref('');
 const generating = ref(false);
 const scanning = ref(false);
 const saving = ref(false);
+const publishVisible = ref(false);
 
 const form = reactive({
   productId: undefined as number | undefined,

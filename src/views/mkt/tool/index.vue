@@ -223,12 +223,18 @@ const handleGenerate = async () => {
     message.warning('请输入提示词');
     return;
   }
+  const needRefImg = activeTool.value.includes('img2') || activeTool.value.includes('i2i') || activeTool.value.includes('i2v');
+  if (needRefImg && !refImageUrl.value.trim()) {
+    message.warning('图生图 / 图生视频工具必须先上传参考图');
+    return;
+  }
   submitting.value = true;
   try {
-    const fullPrompt = refImageUrl.value.trim()
-      ? `${prompt.value.trim()} [参考图: ${refImageUrl.value.trim()}]`
-      : prompt.value.trim();
-    await generateToolAsset({ toolKey: activeTool.value, prompt: fullPrompt });
+    await generateToolAsset({
+      toolKey: activeTool.value,
+      prompt: prompt.value.trim(),
+      refImageUrl: refImageUrl.value.trim() || undefined
+    });
     message.success('已提交工具箱生成任务');
     prompt.value = '';
     await loadRecords();

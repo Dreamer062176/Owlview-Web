@@ -34,6 +34,7 @@ export interface CreatePublishJobBO {
   coverUrl?: string;
   videoUrl: string;
   accountIds?: number[];
+  scheduledAt?: string;
 }
 
 export interface ManualPublishMetricBO {

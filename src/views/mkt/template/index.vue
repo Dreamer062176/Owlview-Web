@@ -197,6 +197,24 @@ const jobColor: Record<string, string> = {
   failed: 'error'
 };
 
+let renderPollTimer: ReturnType<typeof setInterval> | null = null;
+const stopRenderPolling = () => {
+  if (renderPollTimer) {
+    clearInterval(renderPollTimer);
+    renderPollTimer = null;
+  }
+};
+const syncRenderPolling = () => {
+  const active = jobs.value.some((j) => j.status === 'pending' || j.status === 'rendering');
+  if (active && !renderPollTimer) {
+    renderPollTimer = setInterval(() => {
+      void loadJobs();
+    }, 4000);
+  } else if (!active) {
+    stopRenderPolling();
+  }
+};
+
 const templates = ref<TemplateVO[]>([]);
 const voices = ref<VoiceVO[]>([]);
 const platforms = ref<PlatformTypeVO[]>([]);
@@ -227,6 +245,7 @@ const templateName = (id: number) => templates.value.find((t) => t.id === id)?.n
 const loadJobs = async () => {
   const res = await pageRenderJobs({ pageNum: 1, pageSize: 20 });
   jobs.value = res.data?.rows ?? [];
+  syncRenderPolling();
 };
 
 const handleUploadAudio = async (opt: { file: Blob | string }) => {

@@ -103,7 +103,7 @@
                 <div class="flex gap-2">
                   <el-button size="small" @click="handleSaveScript(script)">保存修改</el-button>
                   <el-button size="small" type="primary" :loading="renderingId === script.id" @click="handleRender(script)">
-                    提交出片
+                    提交出片（{{ videoPointsPerScript }} 点）
                   </el-button>
                 </div>
               </div>
@@ -117,7 +117,7 @@
                     出片任务 #{{ latestTaskForScript(script.id)?.id }}（{{ latestTaskForScript(script.id)?.modelKey }}）
                   </span>
                   <el-tag :type="stepTagType[latestTaskForScript(script.id)?.status ?? ''] ?? 'warning'" size="small">
-                    {{ latestTaskForScript(script.id)?.status }}
+                    {{ statusLabelMap[latestTaskForScript(script.id)?.status ?? ''] ?? latestTaskForScript(script.id)?.status }}
                   </el-tag>
                 </div>
                 <div v-if="latestTaskForScript(script.id)?.error" class="mb-2 text-xs text-red-500">
@@ -165,7 +165,9 @@
                 <div v-if="step.error" class="text-xs text-red-500">{{ step.error }}</div>
               </div>
               <div class="flex items-center gap-2">
-                <el-tag :type="stepTagType[step.status] ?? 'info'" size="small">{{ step.status }}</el-tag>
+                <el-tag :type="stepTagType[step.status] ?? 'info'" size="small">
+                  {{ statusLabelMap[step.status] ?? step.status }}
+                </el-tag>
                 <el-button v-if="step.status === 'failed'" link type="primary" size="small" @click="handleRetry(step.id)">
                   重试
                 </el-button>
@@ -212,13 +214,14 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { createShareReviewLink } from '@/api/mkt/m2';
 import {
   getAiStudioDetail,
   getAiStudioOptions,
+  quoteAiGeneration,
   renderAiScript,
   retryAiStepRun,
   updateAiProjectFacts,
@@ -250,8 +253,35 @@ const router = useRouter();
 const loading = ref(false);
 const savingFacts = ref(false);
 const renderingId = ref<number | null>(null);
+const statusLabelMap: Record<string, string> = {
+  pending: '排队中',
+  queued: '排队中',
+  running: '生成中',
+  submitted: '已提交',
+  polling: '渲染中',
+  succeeded: '已完成',
+  failed: '失败',
+  skipped: '已跳过'
+};
+
 const batchRendering = ref(false);
 const compareDialogVisible = ref(false);
+const videoPointsPerScript = ref(20);
+
+const refreshVideoQuote = async () => {
+  try {
+    const res = await quoteAiGeneration({ videoModel: selectedVideoModel.value || undefined, angleCount: 1 });
+    if (res.data?.videoPointsPerScript) {
+      videoPointsPerScript.value = res.data.videoPointsPerScript;
+    }
+  } catch {
+    // keep default
+  }
+};
+
+watch(selectedVideoModel, () => {
+  void refreshVideoQuote();
+});
 const detail = ref<AiStudioDetailVO | null>(null);
 const factsMode = ref<'form' | 'json'>('form');
 const factsText = ref('');
@@ -429,6 +459,16 @@ const handleBatchRenderAll = async () => {
   });
   if (pendingScripts.length === 0) {
     ElMessage.info('当前所有脚本均已出片或正在渲染中');
+    return;
+  }
+  const totalPoints = pendingScripts.length * videoPointsPerScript.value;
+  try {
+    await ElMessageBox.confirm(
+      `即将批量提交 ${pendingScripts.length} 条脚本出片，预计冻结 ${totalPoints} 额度点（失败自动退点），确认继续？`,
+      '批量出片确认',
+      { confirmButtonText: '确认出片', cancelButtonText: '取消', type: 'warning' }
+    );
+  } catch {
     return;
   }
   batchRendering.value = true;

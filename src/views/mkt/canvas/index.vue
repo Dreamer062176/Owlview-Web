@@ -842,29 +842,63 @@ const handleRunNode = async (nodeId: string) => {
   }
 };
 
+const waitNodesTerminal = async (canvasId: number, nodeIds: string[], maxWaitMs = 90_000) => {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    await loadTasks(canvasId);
+    const allDone = nodeIds.every((nid) => {
+      const t = tasks.value.find((item) => item.bizId === `${canvasId}:${nid}`);
+      return t && (t.status === 'succeeded' || t.status === 'failed');
+    });
+    if (allDone) return;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+};
+
 const handleRunPipeline = async () => {
   if (!current.value) await handleCreate();
   if (!current.value) return;
-  const runnable = flowNodes.value
-    .filter((n) => (n.type === 'image_gen' || n.type === 'video_gen') && n.data?.prompt?.trim())
-    .toSorted((a, b) => (a.type === 'image_gen' ? 0 : 1) - (b.type === 'image_gen' ? 0 : 1));
-  if (runnable.length === 0) {
+  const imageNodes = flowNodes.value.filter((n) => n.type === 'image_gen' && n.data?.prompt?.trim());
+  const videoNodes = flowNodes.value.filter((n) => n.type === 'video_gen' && n.data?.prompt?.trim());
+  if (imageNodes.length === 0 && videoNodes.length === 0) {
     ElMessage.warning('请先填写至少一个生图/生视频节点提示词');
     return;
   }
   runningAll.value = true;
   try {
-    await saveCanvasGraph(current.value.id, current.value.title, serializeGraph());
-    for (const node of runnable) {
+    const cid = current.value.id;
+    await saveCanvasGraph(cid, current.value.title, serializeGraph());
+
+    // 阶段 1：先执行所有上游生图节点
+    if (imageNodes.length > 0) {
+      for (const node of imageNodes) {
+        const effectiveImage = node.data?.imageUrl?.trim() || resolveUpstreamImage(node.id);
+        await runCanvasNode(cid, node.id, {
+          nodeType: 'image_gen',
+          prompt: node.data!.prompt!.trim(),
+          imageUrl: effectiveImage
+        });
+      }
+      if (videoNodes.length > 0) {
+        ElMessage.info(`已提交 ${imageNodes.length} 个生图节点，等待上游完成后自动触发下游生视频...`);
+        await waitNodesTerminal(
+          cid,
+          imageNodes.map((n) => n.id)
+        );
+      }
+    }
+
+    // 阶段 2：上游产物就绪后再提交下游生视频节点（自动拿到上游 outputUrl）
+    for (const node of videoNodes) {
       const effectiveImage = node.data?.imageUrl?.trim() || resolveUpstreamImage(node.id);
-      await runCanvasNode(current.value.id, node.id, {
-        nodeType: node.type as CanvasNodeType,
+      await runCanvasNode(cid, node.id, {
+        nodeType: 'video_gen',
         prompt: node.data!.prompt!.trim(),
         imageUrl: effectiveImage
       });
     }
-    ElMessage.success(`已提交 ${runnable.length} 个节点生成`);
-    await loadTasks(current.value.id);
+    ElMessage.success(`串行流水线已提交完毕（生图 ${imageNodes.length} + 生视频 ${videoNodes.length}）`);
+    await loadTasks(cid);
   } finally {
     runningAll.value = false;
   }

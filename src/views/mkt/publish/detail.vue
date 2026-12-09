@@ -58,10 +58,17 @@
         <el-descriptions-item label="发布状态">{{ statusLabelMap[job.status] ?? job.status }}</el-descriptions-item>
         <el-descriptions-item label="挂车状态">{{ cartLabelMap[job.cartStatus] ?? job.cartStatus }}</el-descriptions-item>
         <el-descriptions-item label="适配器">{{ job.adapterKey }}</el-descriptions-item>
+        <el-descriptions-item v-if="parsedPayload.title" label="发布标题" :span="2">{{ parsedPayload.title }}</el-descriptions-item>
+        <el-descriptions-item v-if="parsedPayload.body" label="发布正文" :span="2">{{ parsedPayload.body }}</el-descriptions-item>
         <el-descriptions-item label="待挂商品清单" :span="2">{{ job.cartJson || '-' }}</el-descriptions-item>
         <el-descriptions-item label="状态说明" :span="2">{{ job.error || job.cartError || '正常' }}</el-descriptions-item>
         <el-descriptions-item label="结果快照" :span="2">{{ job.resultJson || '-' }}</el-descriptions-item>
       </el-descriptions>
+
+      <div v-if="parsedPayload.videoUrl" class="mt-4">
+        <div class="mb-2 text-xs font-medium text-gray-500">成片视频预览</div>
+        <video :src="parsedPayload.videoUrl" controls class="max-h-80 w-full rounded-lg border bg-black" />
+      </div>
     </el-card>
 
     <el-card shadow="never">
@@ -125,7 +132,7 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   exportPublishJob,
@@ -169,6 +176,14 @@ const savingMetric = ref(false);
 const manualDialogVisible = ref(false);
 const job = ref<PublishJobVO | null>(null);
 const metrics = ref<PublishMetricVO[]>([]);
+
+const parsedPayload = computed(() => {
+  try {
+    return JSON.parse(job.value?.payloadJson || '{}') as { title?: string; body?: string; videoUrl?: string };
+  } catch {
+    return {};
+  }
+});
 
 const manualForm = reactive({
   plays: 0,

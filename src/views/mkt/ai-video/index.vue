@@ -83,11 +83,14 @@
       </div>
 
       <div class="mt-4 space-y-2 border-t pt-3" style="border-color: var(--app-surface-border)">
+        <div class="flex items-center justify-between rounded bg-blue-50 px-3 py-1.5 text-xs text-blue-700">
+          <span>预计脚本报价：<strong>{{ estimatedScriptPoints }}</strong> 点（出片约 {{ estimatedVideoPoints }} 点/条）</span>
+        </div>
         <a-checkbox v-model:checked="materialAuthorized" class="text-xs">
           我确认所上传的商品图、参考视频及模特素材拥有合法使用授权
         </a-checkbox>
         <a-button type="primary" size="large" block :loading="submitting" @click="handleCreate">
-          生成营销脚本并进入工作台
+          生成营销脚本并进入工作台（预计 {{ estimatedScriptPoints }} 点）
         </a-button>
       </div>
     </a-card>
@@ -138,12 +141,13 @@
 
 <script setup lang="ts">
 import { message } from 'ant-design-vue';
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   createAiProject,
   getAiStudioOptions,
   pageAiProjects,
+  quoteAiGeneration,
   type AiProjectVO,
   type AiStudioOptionsVO,
   type CreateAiProjectBO
@@ -155,7 +159,9 @@ const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const submitting = ref(false);
-const materialAuthorized = ref(true);
+const materialAuthorized = ref(false);
+const estimatedScriptPoints = ref(10);
+const estimatedVideoPoints = ref(20);
 const uploadingIdx = ref<number | null>(null);
 const uploadingVideo = ref(false);
 const linkedProductTitle = ref('');
@@ -194,15 +200,61 @@ const handleUploadProductImage = async (idx: number, opt: { file: Blob | string 
   }
 };
 
+const detectVideoDuration = (file: Blob): Promise<number | null> =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(video.duration) ? Math.ceil(video.duration) : null);
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    video.src = url;
+  });
+
+const refreshQuote = async () => {
+  try {
+    const res = await quoteAiGeneration({
+      angleCount: Math.max(1, form.angles.length),
+      hasRefVideo: Boolean(form.refVideo.trim())
+    });
+    if (res.data) {
+      estimatedScriptPoints.value = res.data.scriptPoints ?? 10;
+      estimatedVideoPoints.value = res.data.videoPointsPerScript ?? 20;
+    }
+  } catch {
+    // 保持默认报价
+  }
+};
+
+watch(
+  () => [form.angles.length, form.refVideo],
+  () => {
+    void refreshQuote();
+  }
+);
+
 const handleUploadRefVideo = async (opt: { file: Blob | string }) => {
   if (!(opt.file instanceof Blob)) return;
+  const detectedSec = await detectVideoDuration(opt.file);
+  if (detectedSec !== null && detectedSec > 15) {
+    message.error(`参考视频时长为 ${detectedSec} 秒，超过 15 秒上限，请裁剪后再上传`);
+    return;
+  }
   uploadingVideo.value = true;
   try {
     const fd = new FormData();
     fd.append('file', opt.file);
     const res = await uploadOss(fd);
     form.refVideo = res.data?.url ?? '';
-    message.success('参考视频上传成功');
+    if (detectedSec !== null) {
+      form.refVideoDurationSec = Math.max(1, Math.min(15, detectedSec));
+    }
+    message.success(detectedSec ? `参考视频上传成功（${detectedSec} 秒）` : '参考视频上传成功');
   } finally {
     uploadingVideo.value = false;
   }

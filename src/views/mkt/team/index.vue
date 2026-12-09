@@ -16,8 +16,12 @@
             type="success"
             show-icon
             class="mb-4"
-            :title="`新邀请码：${latestInvite.code}（角色：${latestInvite.role}，7天有效）`"
-          />
+            :title="`新邀请码：${latestInvite.code}（角色：${roleLabelMap[latestInvite.role] ?? latestInvite.role}，7天有效，最多使用 ${latestInvite.maxUses} 次）`"
+          >
+            <template #default>
+              <el-button link type="primary" size="small" @click="copyInviteCode(latestInvite.code)">一键复制邀请码</el-button>
+            </template>
+          </el-alert>
 
           <el-table v-loading="loading" :data="members" border>
             <el-table-column prop="userId" label="成员用户 ID" width="160" />
@@ -140,6 +144,15 @@ const handleCreateInvite = async (role: string) => {
   const res = await createTeamInvite(role, 10);
   latestInvite.value = res.data ?? null;
   ElMessage.success('邀请码已生成');
+};
+
+const copyInviteCode = async (code: string) => {
+  try {
+    await navigator.clipboard.writeText(code);
+    ElMessage.success(`已复制邀请码：${code}`);
+  } catch {
+    ElMessage.info(code);
+  }
 };
 
 const handleSaveLimit = async (row: TeamMemberVO) => {

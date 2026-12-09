@@ -68,11 +68,19 @@
       </a-form-item>
 
       <a-form-item label="待挂商品 item_id（多个用逗号分隔）">
-        <a-input v-model:value="cartItemIdInput" placeholder="如：369852147" />
+        <a-input v-model:value="cartItemIdInput" placeholder="如：369852147（已关联商品时自动按平台匹配）" />
+        <div v-if="autoMatchedTip" class="mt-1 text-xs text-emerald-600">{{ autoMatchedTip }}</div>
         <div v-if="!form.productId" class="mt-1 text-xs opacity-65">
           尚未关联商品？可先导出素材，或
           <a class="text-[#1677ff] underline" @click="goProductLib">去商品库补建并绑定 item_id</a>
         </div>
+      </a-form-item>
+
+      <a-form-item label="定时排期发布时间（选填，留空则立即提交）">
+        <a-input
+          v-model:value="form.scheduledAt"
+          placeholder="如：2026-12-10 18:00:00（从发布日历点击日期将自动预填）"
+        />
       </a-form-item>
     </a-form>
 
@@ -113,6 +121,7 @@ import { message } from 'ant-design-vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
+import { getProductDetail } from '@/api/mkt/product';
 import {
   createBatchPublishJobs,
   createPublishJob,
@@ -123,7 +132,7 @@ import {
   submitPublishJob,
   type PlatformAccountVO
 } from '@/api/mkt/publish';
-import type { PlatformTypeVO } from '@/api/mkt/types';
+import type { PlatformTypeVO, ProductLinkItem } from '@/api/mkt/types';
 
 const props = defineProps<{
   visible: boolean;
@@ -135,6 +144,7 @@ const props = defineProps<{
   defaultCoverUrl?: string;
   defaultItemId?: string;
   defaultVideoUrl?: string;
+  defaultScheduledAt?: string;
 }>();
 
 const emit = defineEmits<{
@@ -154,15 +164,18 @@ const markedPublished = ref(false);
 const markedCartAttached = ref(false);
 const cartItemIdInput = ref('');
 const hashtagInput = ref('');
+const productLinks = ref<ProductLinkItem[]>([]);
+const autoMatchedTip = ref('');
 
 const form = reactive({
   platform: '',
-  assetId: 1,
+  assetId: 0,
   productId: undefined as number | undefined,
   title: '',
   body: '',
   coverUrl: '',
-  videoUrl: ''
+  videoUrl: '',
+  scheduledAt: ''
 });
 
 const titleLimit = computed(() => {
@@ -207,23 +220,59 @@ const loadPlatforms = async () => {
   }
 };
 
+const syncMatchedItemIdForPlatform = () => {
+  if (!form.platform || productLinks.value.length === 0) {
+    autoMatchedTip.value = '';
+    return;
+  }
+  const exact = productLinks.value.find((l) => l.platform === form.platform && l.itemId);
+  if (exact?.itemId) {
+    cartItemIdInput.value = exact.itemId;
+    autoMatchedTip.value = `已自动匹配 ${form.platform} 平台 item_id：${exact.itemId}`;
+  } else if (!props.defaultItemId) {
+    cartItemIdInput.value = '';
+    autoMatchedTip.value = '';
+  }
+};
+
+watch(
+  () => form.platform,
+  () => {
+    syncMatchedItemIdForPlatform();
+  }
+);
+
 watch(
   () => props.visible,
-  (open) => {
+  async (open) => {
     if (!open) return;
     fallbackInfo.value = '';
     createdJobId.value = null;
     markedPublished.value = false;
     markedCartAttached.value = false;
     selectedAccountIds.value = [];
+    productLinks.value = [];
+    autoMatchedTip.value = '';
     form.productId = props.defaultProductId;
-    form.assetId = props.defaultAssetId ?? 1;
+    form.assetId = props.defaultAssetId ?? 0;
     form.title = props.defaultTitle ?? '';
     form.body = props.defaultBody ?? '';
     form.coverUrl = props.defaultCoverUrl ?? '';
     form.videoUrl = props.defaultVideoUrl ?? '';
+    form.scheduledAt = props.defaultScheduledAt ?? '';
     cartItemIdInput.value = props.defaultItemId ?? '';
     hashtagInput.value = (props.defaultHashtags ?? []).join(' ');
+    if (props.defaultProductId) {
+      try {
+        const res = await getProductDetail(props.defaultProductId);
+        productLinks.value = res.data?.links ?? [];
+        if (!props.defaultItemId) {
+          syncMatchedItemIdForPlatform();
+        }
+      } catch {
+        productLinks.value = [];
+      }
+    }
   }
 );
 
@@ -248,7 +297,8 @@ const handleDirectSubmit = async () => {
       hashtags: parsedHashtags.value,
       coverUrl: form.coverUrl,
       videoUrl: form.videoUrl,
-      accountIds: selectedAccountIds.value
+      accountIds: selectedAccountIds.value,
+      scheduledAt: form.scheduledAt.trim() || undefined
     };
     if (selectedAccountIds.value.length > 1) {
       const batchRes = await createBatchPublishJobs(basePayload);
@@ -261,6 +311,12 @@ const handleDirectSubmit = async () => {
     const createRes = await createPublishJob(basePayload);
     const jobId = createRes.data;
     createdJobId.value = jobId;
+    if (form.scheduledAt.trim()) {
+      message.success(`已创建定时排期任务（${form.scheduledAt.trim()}）`);
+      emit('submitted');
+      emit('update:visible', false);
+      return;
+    }
     const submitRes = await submitPublishJob(jobId);
     if (!submitRes.data?.accepted) {
       fallbackInfo.value = `${submitRes.data?.reason || '官方接口申请中'}，请按以下降级步骤完成闭环。`;
