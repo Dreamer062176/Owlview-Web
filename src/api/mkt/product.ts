@@ -48,6 +48,20 @@ export const deleteProduct = (id: number | string): AxiosPromise<void> => {
   });
 };
 
+export const archiveProduct = (id: number | string): AxiosPromise<void> => {
+  return request({
+    url: `/mkt/product/${id}/archive`,
+    method: 'put'
+  });
+};
+
+export const restoreProduct = (id: number | string): AxiosPromise<void> => {
+  return request({
+    url: `/mkt/product/${id}/restore`,
+    method: 'put'
+  });
+};
+
 export const scrapeProductUrl = (url: string): AxiosPromise<ProductScrapeResultVO> => {
   return request({
     url: '/mkt/product/scrape',

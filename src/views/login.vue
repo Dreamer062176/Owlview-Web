@@ -70,28 +70,19 @@
 
         <div class="form-meta">
           <el-checkbox v-model="loginForm.rememberMe">{{ $t('login.rememberPassword') }}</el-checkbox>
-          <router-link v-if="register" class="link-type" :to="'/register'">
-            {{ $t('login.switchRegisterPage') }}
-          </router-link>
+          <div class="flex items-center gap-3">
+            <a class="link-type cursor-pointer text-xs" @click="forgotDialogVisible = true">忘记密码？</a>
+            <router-link v-if="register" class="link-type" :to="'/register'">
+              {{ $t('login.switchRegisterPage') }}
+            </router-link>
+          </div>
         </div>
 
         <div class="social-panel">
-          <span class="social-label">第三方登录</span>
+          <span class="social-label">快捷登录</span>
           <div class="social-actions">
             <el-button circle :title="$t('login.social.wechat')" @click="doSocialLogin('wechat')">
               <svg-icon icon-class="wechat" />
-            </el-button>
-            <el-button circle :title="$t('login.social.maxkey')" @click="doSocialLogin('maxkey')">
-              <svg-icon icon-class="maxkey" />
-            </el-button>
-            <el-button circle :title="$t('login.social.topiam')" @click="doSocialLogin('topiam')">
-              <svg-icon icon-class="topiam" />
-            </el-button>
-            <el-button circle :title="$t('login.social.gitee')" @click="doSocialLogin('gitee')">
-              <svg-icon icon-class="gitee" />
-            </el-button>
-            <el-button circle :title="$t('login.social.github')" @click="doSocialLogin('github')">
-              <svg-icon icon-class="github" />
             </el-button>
           </div>
         </div>
@@ -108,6 +99,17 @@
     <div class="el-login-footer">
       <span>Copyright © {{ currentYear }} {{ brandCopyright }} All Rights Reserved.</span>
     </div>
+
+    <el-dialog v-model="forgotDialogVisible" title="找回密码指引" width="420px" append-to-body>
+      <div class="space-y-2 text-sm leading-6">
+        <p>当前版本暂未开通短信自助重置密码通道，您可通过以下方式恢复账号：</p>
+        <p>1. <strong>团队成员</strong>：请联系您的团队拥有者在后台重置密码。</p>
+        <p>2. <strong>个人 / 拥有者账号</strong>：请联系平台客服或系统管理员核验注册账号后协助重置。</p>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="forgotDialogVisible = false">我知道了</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -170,7 +172,8 @@ const loginRules: ElFormRules = {
 const codeUrl = ref('');
 const loading = ref(false);
 const captchaEnabled = ref(true);
-const register = ref(false);
+const register = ref(true);
+const forgotDialogVisible = ref(false);
 const redirect = ref('/');
 const loginRef = ref<ElFormInstance>();
 

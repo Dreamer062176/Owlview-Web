@@ -47,6 +47,20 @@
             </el-popover>
           </div>
         </el-tooltip>
+        <!-- 双角色工作区视图切换（仅同时具备管理员与业务视图权限时展示） -->
+        <el-tooltip v-if="isDualRoleAdmin" content="双角色视图切换：快速隔离商家工作台与平台管理菜单" effect="dark" placement="bottom">
+          <el-select
+            :model-value="workspaceViewStore.mode"
+            size="small"
+            class="mr-1 !w-28"
+            @change="(val: any) => workspaceViewStore.setMode(val)"
+          >
+            <el-option label="全部菜单" value="all" />
+            <el-option label="商家工作台" value="merchant" />
+            <el-option label="平台管理" value="admin" />
+          </el-select>
+        </el-tooltip>
+
         <!-- Owlview 营销可用额度点胶囊（参照 Pro 积分徽章） -->
         <el-tooltip content="点击前往额度与充值" effect="dark" placement="bottom">
           <div
@@ -105,6 +119,7 @@
 <script setup lang="ts">
 import type { ElMessageBoxOptions } from 'element-plus';
 import { CaretBottom, Moon, Sunny } from '@element-plus/icons-vue';
+import { pagePublishJobs } from '@/api/mkt/publish';
 import { getQuotaSummary } from '@/api/mkt/quota';
 import appLogo from '@/assets/logo/logo.png';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
@@ -114,6 +129,7 @@ import { useAppStore } from '@/store/modules/app';
 import { useNoticeStore } from '@/store/modules/notice';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
+import { useWorkspaceViewStore } from '@/store/modules/workspaceView';
 import notice from './notice/index.vue';
 import TopBar from './TopBar/index.vue';
 import SearchMenu from './TopBar/search.vue';
@@ -121,7 +137,14 @@ import SearchMenu from './TopBar/search.vue';
 const appStore = useAppStore();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
-const noticeStore = storeToRefs(useNoticeStore());
+const rawNoticeStore = useNoticeStore();
+const noticeStore = storeToRefs(rawNoticeStore);
+const workspaceViewStore = useWorkspaceViewStore();
+
+const isDualRoleAdmin = computed(() => {
+  const roles = userStore.roles || [];
+  return roles.includes('superadmin') || roles.includes('admin') || roles.includes('mkt_admin');
+});
 
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);
@@ -142,8 +165,63 @@ const toggleColorScheme = () => {
 
 onMounted(async () => {
   try {
-    const res = await getQuotaSummary();
-    quotaPoints.value = res.data?.availablePoints ?? 0;
+    const [res, pubRes] = await Promise.all([
+      getQuotaSummary(),
+      pagePublishJobs({ pageNum: 1, pageSize: 30 }).catch(() => null)
+    ]);
+    const points = res.data?.availablePoints ?? 0;
+    quotaPoints.value = points;
+    const nowStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+
+    if (points < 50) {
+      rawNoticeStore.addNotice({
+        messageId: 'mkt-quota-low',
+        title: '额度余额不足预警',
+        category: 'notice',
+        type: 'warning',
+        source: 'mkt-quota',
+        read: false,
+        message: `当前可用额度仅剩 ${points} 点（低于 50 点），请及时充值以免影响出片`,
+        path: '/mkt-settings/pay',
+        timestamp: Date.now(),
+        time: nowStr
+      });
+    }
+
+    const jobs = pubRes?.data?.rows ?? [];
+    const failedJobs = jobs.filter((j) => j.status === 'failed' || j.cartStatus === 'failed');
+    if (failedJobs.length > 0) {
+      rawNoticeStore.addNotice({
+        messageId: 'mkt-publish-failed',
+        title: '发布/挂车异常处理提醒',
+        category: 'notice',
+        type: 'error',
+        source: 'mkt-publish',
+        read: false,
+        message: `有 ${failedJobs.length} 条发布或挂车任务失败（最近 #${failedJobs[0].id}），请前往发布中心处理`,
+        path: '/mkt/publish',
+        timestamp: Date.now() - 1000,
+        time: nowStr
+      });
+    }
+
+    const todoJobs = jobs.filter(
+      (j) => j.status === 'pending_api' || j.status === 'exported' || (j.status === 'published' && j.cartStatus === 'pending')
+    );
+    if (todoJobs.length > 0) {
+      rawNoticeStore.addNotice({
+        messageId: 'mkt-publish-todo',
+        title: '待手动发布 / 待挂车提醒',
+        category: 'notice',
+        type: 'info',
+        source: 'mkt-publish',
+        read: false,
+        message: `当前有 ${todoJobs.length} 条降级发布任务待完成标记或回填效果数据`,
+        path: '/mkt/publish',
+        timestamp: Date.now() - 2000,
+        time: nowStr
+      });
+    }
   } catch {
     quotaPoints.value = 0;
   }

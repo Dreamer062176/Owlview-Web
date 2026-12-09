@@ -53,6 +53,12 @@ export const constantRoutes: RouteRecordRaw[] = [
     hidden: true
   },
   {
+    path: '/mkt-share/:token',
+    component: () => import('@/views/mkt/share/index.vue'),
+    hidden: true,
+    meta: { title: '只读审稿预览' }
+  },
+  {
     path: '/:pathMatch(.*)*',
     component: () => import('@/views/error/404.vue'),
     hidden: true

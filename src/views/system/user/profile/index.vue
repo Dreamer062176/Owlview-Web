@@ -79,6 +79,23 @@
             <el-tab-pane label="修改密码" name="resetPwd">
               <resetPwd />
             </el-tab-pane>
+            <el-tab-pane label="营销身份偏好" name="mktPersona">
+              <el-form label-width="110px" class="max-w-lg">
+                <el-form-item label="当前业务身份">
+                  <el-radio-group v-model="mktPersona">
+                    <el-radio-button v-for="opt in personaOptions" :key="opt.value" :value="opt.value">
+                      {{ opt.label }}
+                    </el-radio-button>
+                  </el-radio-group>
+                  <div class="mt-2 text-xs text-gray-500">
+                    身份仅用于调整首页快捷入口与菜单推荐顺序，不影响账号权限。
+                  </div>
+                </el-form-item>
+                <el-form-item>
+                  <el-button type="primary" :loading="savingPersona" @click="handleSavePersona">保存身份偏好</el-button>
+                </el-form-item>
+              </el-form>
+            </el-tab-pane>
             <el-tab-pane label="第三方应用" name="thirdParty">
               <thirdParty :auths="state.auths" />
             </el-tab-pane>
@@ -93,6 +110,8 @@
 </template>
 
 <script setup name="Profile" lang="ts">
+import { ElMessage } from 'element-plus';
+import { getMktUserProfile, saveMktUserProfile } from '@/api/mkt/m2';
 import { getOnline } from '@/api/monitor/online';
 import { getAuthList } from '@/api/system/social/auth';
 import { getUserProfile } from '@/api/system/user';
@@ -104,6 +123,16 @@ import UserAvatar from './userAvatar.vue';
 import UserInfo from './userInfo.vue';
 
 const activeTab = ref('userinfo');
+const mktPersona = ref('other');
+const savingPersona = ref(false);
+const personaOptions = [
+  { value: 'owner', label: '店主' },
+  { value: 'operator', label: '运营' },
+  { value: 'designer', label: '设计' },
+  { value: 'editor', label: '剪辑' },
+  { value: 'anchor', label: '主播' },
+  { value: 'other', label: '其他' }
+];
 interface State {
   user: Partial<UserVO>;
   roleGroup: string;
@@ -138,10 +167,32 @@ const getOnlines = async () => {
   state.value.devices = res.data?.rows;
 };
 
+const loadMktPersona = async () => {
+  try {
+    const res = await getMktUserProfile();
+    if (res.data?.persona) {
+      mktPersona.value = res.data.persona;
+    }
+  } catch {
+    // 平台纯管理员账号可能无营销身份记录，静默降级
+  }
+};
+
+const handleSavePersona = async () => {
+  savingPersona.value = true;
+  try {
+    await saveMktUserProfile(mktPersona.value);
+    ElMessage.success('营销身份偏好已更新');
+  } finally {
+    savingPersona.value = false;
+  }
+};
+
 onMounted(() => {
   getUser();
   getAuths();
   getOnlines();
+  void loadMktPersona();
 });
 </script>
 

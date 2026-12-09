@@ -28,6 +28,13 @@
           <lang-select />
         </div>
 
+        <el-form-item>
+          <el-radio-group v-model="usageMode" class="w-full">
+            <el-radio-button value="personal">个人使用</el-radio-button>
+            <el-radio-button value="team">团队协作</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+
         <el-form-item prop="username">
           <el-input
             v-model="registerForm.username"
@@ -195,6 +202,7 @@ const registerRules: ElFormRules = {
 const codeUrl = ref('');
 const loading = ref(false);
 const captchaEnabled = ref(true);
+const usageMode = ref<'personal' | 'team'>('personal');
 const registerRef = ref<ElFormInstance>();
 
 const handleRegister = () => {

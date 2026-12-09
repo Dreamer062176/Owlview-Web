@@ -3,14 +3,17 @@
     <a-card :bordered="false">
       <a-tabs v-model:active-key="activeView">
         <a-tab-pane key="list" tab="发布列表">
-          <div class="mb-4 flex items-center justify-between">
-            <a-button :loading="loading" @click="loadList">刷新</a-button>
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <a-space wrap>
+              <a-segmented v-model:value="statusGroup" :options="groupOptions" />
+              <a-button :loading="loading" @click="loadList">刷新</a-button>
+            </a-space>
             <a-button type="primary" @click="quickVisible = true">直发并挂小黄车</a-button>
           </div>
 
           <a-table
             :columns="columns"
-            :data-source="rows"
+            :data-source="filteredRows"
             :loading="loading"
             :pagination="paginationConfig"
             row-key="id"
@@ -18,18 +21,20 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status'">
-                <a-tag :color="statusColor[record.status] ?? 'default'">{{ record.status }}</a-tag>
+                <a-tag :color="statusColor[record.status] ?? 'default'">
+                  {{ statusLabel[record.status] ?? record.status }}
+                </a-tag>
               </template>
               <template v-else-if="column.key === 'cartStatus'">
-                <a-tag :color="record.cartStatus === 'attached' ? 'success' : 'warning'">
-                  {{ record.cartStatus }}
+                <a-tag :color="cartColor[record.cartStatus] ?? 'default'">
+                  {{ cartLabel[record.cartStatus] ?? record.cartStatus }}
                 </a-tag>
               </template>
               <template v-else-if="column.key === 'actions'">
-                <a-space>
+                <a-space wrap :size="4">
                   <a-button type="link" size="small" @click="router.push(`/mkt/publish/${record.id}`)">详情</a-button>
-                  <a-button type="link" size="small" @click="handleCopyCartId(record)">复制待挂ID</a-button>
-                  <a-button type="link" size="small" @click="handleExport(record.id)">导出清单</a-button>
+                  <a-button type="link" size="small" @click="handleCopyCartId(record)">复制ID</a-button>
+                  <a-button type="link" size="small" @click="handleExport(record.id)">导出</a-button>
                   <a-button
                     v-if="record.status !== 'published'"
                     type="link"
@@ -37,6 +42,14 @@
                     @click="handleMarkDone(record.id)"
                   >
                     标记已发
+                  </a-button>
+                  <a-button
+                    v-if="record.cartStatus === 'pending' || record.cartStatus === 'failed'"
+                    type="link"
+                    size="small"
+                    @click="handleMarkCart(record.id)"
+                  >
+                    标记已挂车
                   </a-button>
                 </a-space>
               </template>
@@ -74,6 +87,7 @@ import { useRouter } from 'vue-router';
 import { listCalendarPublishJobs } from '@/api/mkt/m3';
 import {
   exportPublishJob,
+  markPublishCartAttached,
   markPublishJobDone,
   pagePublishJobs,
   type PublishJobVO
@@ -81,13 +95,13 @@ import {
 import QuickPublishDrawer from './QuickPublishDrawer.vue';
 
 const columns = [
-  { title: '任务 ID', dataIndex: 'id', width: 120 },
-  { title: '投放平台', dataIndex: 'platform', width: 120 },
-  { title: '发布状态', key: 'status', width: 130 },
-  { title: '挂车状态', key: 'cartStatus', width: 120 },
+  { title: '任务 ID', dataIndex: 'id', width: 110 },
+  { title: '投放平台', dataIndex: 'platform', width: 110 },
+  { title: '发布状态', key: 'status', width: 150 },
+  { title: '挂车状态', key: 'cartStatus', width: 110 },
   { title: '状态说明', dataIndex: 'error', ellipsis: true },
   { title: '创建时间', dataIndex: 'createTime', width: 170 },
-  { title: '操作', key: 'actions', width: 280, fixed: 'right' as const }
+  { title: '操作', key: 'actions', width: 320, fixed: 'right' as const }
 ];
 
 const statusColor: Record<string, string> = {
@@ -97,24 +111,77 @@ const statusColor: Record<string, string> = {
   submitting: 'processing',
   pending_review: 'warning',
   pending_api: 'warning',
-  exported: 'success',
+  exported: 'blue',
   published: 'success',
   failed: 'error'
 };
 
+const statusLabel: Record<string, string> = {
+  draft: '草稿',
+  ready: '就绪',
+  scheduled: '已排期',
+  submitting: '提交中',
+  pending_review: '平台审核中',
+  pending_api: '待手动发布',
+  exported: '已导出待发',
+  published: '已发布',
+  failed: '失败/驳回'
+};
+
+const cartColor: Record<string, string> = {
+  none: 'default',
+  pending: 'warning',
+  attached: 'success',
+  failed: 'error'
+};
+
+const cartLabel: Record<string, string> = {
+  none: '无需挂车',
+  pending: '待挂车',
+  attached: '已挂车',
+  failed: '挂车失败'
+};
+
 const router = useRouter();
 const activeView = ref<'list' | 'calendar'>('list');
+const statusGroup = ref<'all' | 'todo' | 'running' | 'done'>('all');
 const loading = ref(false);
 const quickVisible = ref(false);
 const rows = ref<PublishJobVO[]>([]);
 const calendarJobs = ref<PublishJobVO[]>([]);
 const total = ref(0);
-const query = reactive({ pageNum: 1, pageSize: 20 });
+const query = reactive({ pageNum: 1, pageSize: 50 });
+
+const isTodo = (j: PublishJobVO) =>
+  j.status === 'failed' ||
+  j.status === 'pending_api' ||
+  j.status === 'exported' ||
+  j.cartStatus === 'failed' ||
+  (j.status === 'published' && j.cartStatus === 'pending');
+
+const isRunning = (j: PublishJobVO) =>
+  !isTodo(j) && ['draft', 'ready', 'scheduled', 'submitting', 'pending_review'].includes(j.status);
+
+const isDone = (j: PublishJobVO) => j.status === 'published' && j.cartStatus !== 'pending' && j.cartStatus !== 'failed';
+
+const groupOptions = computed(() => [
+  { label: `全部 (${rows.value.length})`, value: 'all' },
+  { label: `待处理 (${rows.value.filter(isTodo).length})`, value: 'todo' },
+  { label: `进行中 (${rows.value.filter(isRunning).length})`, value: 'running' },
+  { label: `已完成 (${rows.value.filter(isDone).length})`, value: 'done' }
+]);
+
+const filteredRows = computed(() => {
+  if (statusGroup.value === 'todo') return rows.value.filter(isTodo);
+  if (statusGroup.value === 'running') return rows.value.filter(isRunning);
+  if (statusGroup.value === 'done') return rows.value.filter(isDone);
+  return rows.value;
+});
 
 const paginationConfig = computed(() => ({
   current: query.pageNum,
   pageSize: query.pageSize,
-  total: total.value,
+  total: statusGroup.value === 'all' ? total.value : filteredRows.value.length,
   showTotal: (t: number) => `共 ${t} 条`
 }));
 
@@ -146,7 +213,7 @@ const loadList = async () => {
 
 const handleTableChange = (pag: { current?: number; pageSize?: number }) => {
   query.pageNum = pag.current ?? 1;
-  query.pageSize = pag.pageSize ?? 20;
+  query.pageSize = pag.pageSize ?? 50;
   void loadList();
 };
 
@@ -181,6 +248,12 @@ const handleExport = async (id: number) => {
 const handleMarkDone = async (id: number) => {
   await markPublishJobDone(id);
   message.success('已标记为已发布');
+  await loadList();
+};
+
+const handleMarkCart = async (id: number) => {
+  await markPublishCartAttached(id);
+  message.success('已标记为已挂车');
   await loadList();
 };
 

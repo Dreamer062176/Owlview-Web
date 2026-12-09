@@ -69,7 +69,8 @@
                 </a-card-meta>
 
                 <template #actions>
-                  <a-button type="link" size="small" @click="openPublish(row)">直发挂车</a-button>
+                  <a-button type="link" size="small" @click="openPublish(row)">直发</a-button>
+                  <a-button type="link" size="small" @click="handleShareAsset(row)">分享看稿</a-button>
                   <a-button v-if="row.url" type="link" size="small" @click="openUrl(resolveUrl(row.url))">下载</a-button>
                   <a-popconfirm title="确认删除该作品吗？" @confirm="handleDelete(row.id)">
                     <a-button type="link" size="small" danger>删除</a-button>
@@ -136,7 +137,7 @@
 <script setup lang="ts">
 import { message } from 'ant-design-vue';
 import { onMounted, ref } from 'vue';
-import { deleteAssetItem, pageAssets, type AssetVO } from '@/api/mkt/m2';
+import { createShareReviewLink, deleteAssetItem, pageAssets, type AssetVO } from '@/api/mkt/m2';
 import QuickPublishDrawer from '../publish/QuickPublishDrawer.vue';
 
 const viewOptions = [
@@ -211,6 +212,22 @@ const handleDelete = async (id: number) => {
   await deleteAssetItem(id);
   message.success('已删除');
   await loadList();
+};
+
+const handleShareAsset = async (row: AssetVO) => {
+  const res = await createShareReviewLink({
+    title: parseExtraTitle(row),
+    kind: row.kind || 'video',
+    mediaUrl: row.url ? resolveUrl(row.url) : '',
+    expireDays: 7
+  });
+  const fullUrl = `${window.location.origin}${res.data?.sharePath ?? ''}`;
+  try {
+    await navigator.clipboard.writeText(fullUrl);
+    message.success('已生成 7 天有效免登录看稿链接并复制到剪贴板');
+  } catch {
+    message.success(`看稿链接：${fullUrl}`);
+  }
 };
 
 onMounted(() => {

@@ -29,7 +29,21 @@ export interface CreatePublishJobBO {
   productId?: number;
   cartItemIds: string[];
   title: string;
+  body?: string;
+  hashtags?: string[];
+  coverUrl?: string;
   videoUrl: string;
+  accountIds?: number[];
+}
+
+export interface ManualPublishMetricBO {
+  impressions?: number;
+  clicks?: number;
+  plays: number;
+  completeRate?: number;
+  cartClicks: number;
+  gmvFen: number;
+  remark?: string;
 }
 
 export interface PlatformAccountVO {
@@ -52,6 +66,9 @@ export const getPublishJobDetail = (id: string | number): AxiosPromise<PublishJo
 export const createPublishJob = (data: CreatePublishJobBO): AxiosPromise<number> =>
   request({ url: '/mkt/publish', method: 'post', data });
 
+export const createBatchPublishJobs = (data: CreatePublishJobBO): AxiosPromise<number[]> =>
+  request({ url: '/mkt/publish/batch', method: 'post', data });
+
 export const submitPublishJob = (id: string | number): AxiosPromise<PublishSubmitResultVO> =>
   request({ url: `/mkt/publish/${id}/submit`, method: 'post' });
 
@@ -60,6 +77,9 @@ export const exportPublishJob = (id: string | number): AxiosPromise<Record<strin
 
 export const markPublishJobDone = (id: string | number, remark?: string): AxiosPromise<void> =>
   request({ url: `/mkt/publish/${id}/mark-published`, method: 'post', data: { remark: remark ?? '' } });
+
+export const markPublishCartAttached = (id: string | number, remark?: string): AxiosPromise<void> =>
+  request({ url: `/mkt/publish/${id}/mark-cart-attached`, method: 'post', data: { remark: remark ?? '' } });
 
 export const retryPublishCart = (id: string | number): AxiosPromise<{ attached: boolean; reason?: string }> =>
   request({ url: `/mkt/publish/${id}/attach-cart`, method: 'post' });
@@ -92,6 +112,7 @@ export interface PublishMetricVO {
   completeRate: number;
   cartClicks: number;
   gmvFen: number;
+  extraJson?: string;
 }
 
 export const syncPlatformShop = (accountId: number): AxiosPromise<{ syncedCount: number }> =>
@@ -108,3 +129,9 @@ export const listPublishJobMetrics = (id: string | number): AxiosPromise<Publish
 
 export const syncPublishJobMetrics = (id: string | number): AxiosPromise<PublishMetricVO> =>
   request({ url: `/mkt/publish/${id}/sync-metrics`, method: 'post' });
+
+export const recordManualPublishMetric = (
+  id: string | number,
+  data: ManualPublishMetricBO
+): AxiosPromise<PublishMetricVO> =>
+  request({ url: `/mkt/publish/${id}/metrics/manual`, method: 'post', data });

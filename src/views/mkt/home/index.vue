@@ -35,12 +35,48 @@
           </template>
         </a-dropdown>
 
+        <a-button @click="helpModalVisible = true">帮助与反馈</a-button>
+
         <a-button type="primary" @click="router.push('/mkt/ai-video')">
           <template #icon><PlusOutlined /></template>
           新建 AI 成片
         </a-button>
       </div>
     </div>
+
+    <!-- 低余额预警横幅 -->
+    <a-alert
+      v-if="!loading && summary.availablePoints < 50"
+      type="warning"
+      show-icon
+      message="当前可用额度点低于 50 点，建议及时充值以免影响 AI 成片与渲染任务提交"
+    >
+      <template #action>
+        <a-button size="small" type="primary" @click="router.push('/mkt-settings/pay')">立即充值</a-button>
+      </template>
+    </a-alert>
+
+    <!-- 新手 30 秒快速上手引导卡（无成片项目时展示，免耗点体验终态 + 倒序出片入口） -->
+    <a-card
+      v-if="!loading && projects.length === 0"
+      :bordered="false"
+      class="main-panel-card border-blue-200 bg-gradient-to-r from-blue-50/70 to-indigo-50/40"
+      :body-style="{ padding: '20px 24px' }"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-base font-semibold">欢迎使用 Owlview 营销 · 30 秒跑通第一条带货视频</div>
+          <div class="text-xs opacity-75">
+            无需先配置复杂货盘：可直接上传 1 张商品图生成 AI 成片，满意后再补填平台 item_id 挂小黄车。
+          </div>
+        </div>
+        <a-space wrap>
+          <a-button type="primary" @click="router.push('/mkt/ai-video')">直接传图出片（推荐）</a-button>
+          <a-button @click="demoGuideVisible = true">查看示例成片流程（不耗点）</a-button>
+          <a-button type="link" @click="router.push('/mkt/product')">去商品库建品</a-button>
+        </a-space>
+      </div>
+    </a-card>
 
     <!-- 4 张核心 KPI 指标卡（纯白大圆角 + 趋势胶囊，真实数据驱动） -->
     <a-row :gutter="[16, 16]">
@@ -223,6 +259,57 @@
       :default-title="selectedProject?.title"
       @submitted="loadAll"
     />
+
+    <a-modal
+      v-model:open="demoGuideVisible"
+      title="示例演示：一条带货成片的完整闭环（不消耗额度点）"
+      :width="640"
+      :footer="null"
+    >
+      <a-steps
+        direction="vertical"
+        size="small"
+        :current="3"
+        :items="[
+          { title: '1. 上传 1–4 张商品图（或从商品库带入）', description: 'AI 自动提取核心卖点生成「商品事实卡」，无需手写冗长脚本。' },
+          { title: '2. 四环节并行生成多角度口播脚本', description: '同时产出痛点 / 卖点 / 种草脚本，支持直接修改旁白与镜头提示词。' },
+          { title: '3. 一键渲染成片并自动入作品库', description: '调用视频模型合成带货成片，失败 100% 自动退还冻结额度点。' },
+          { title: '4. 直发并挂小黄车 → 效果回填复盘', description: '预填标题/口播/话题与 item_id；官方申请期间支持导出、手动标记已发与已挂车，并录入播放/成交数据。' }
+        ]"
+      />
+      <div class="mt-4 flex justify-end gap-2">
+        <a-button @click="demoGuideVisible = false">关闭</a-button>
+        <a-button type="primary" @click="demoGuideVisible = false; router.push('/mkt/ai-video')">
+          立即上传商品图体验
+        </a-button>
+      </div>
+    </a-modal>
+
+    <a-modal v-model:open="helpModalVisible" title="帮助中心与问题反馈" :width="600" :footer="null">
+      <div class="space-y-4 text-sm leading-6">
+        <div>
+          <div class="font-semibold">1. 什么是 item_id？不填能不能出片？</div>
+          <div class="text-xs opacity-75">
+            item_id 是抖音小店/团购挂小黄车的商品主键。未填写时完全可以先上传商品图生成 AI 成片与导出素材包，后续再补填。
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold">2. 额度点怎么扣费？出片失败会退点吗？</div>
+          <div class="text-xs opacity-75">
+            提交耗点任务前先报价并冻结对应额度点，成功转实扣；若上游模型失败或渲染超时，系统 100% 自动原路退回冻结额度点。
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold">3. 官方接口申请期间如何完成发布闭环？</div>
+          <div class="text-xs opacity-75">
+            点击「直发并挂小黄车」会自动触发降级指引：导出素材包 → 平台发布后点「标记已发」→ 手动挂车后点「标记已挂车」→ 在发布详情手动录入播放/成交数据，即可在看板和商品效果页复盘 ROI。
+          </div>
+        </div>
+        <div class="rounded bg-slate-50 p-3 text-xs">
+          遇到问题？请联系专属运营顾问，或在反馈时附上您的<strong>租户 ID、任务编号与报错截图</strong>以便快速定位。
+        </div>
+      </div>
+    </a-modal>
   </div>
 </template>
 
@@ -275,6 +362,8 @@ const keyword = ref('');
 const projects = ref<AiProjectVO[]>([]);
 const publishJobs = ref<PublishJobVO[]>([]);
 const quickPublishVisible = ref(false);
+const demoGuideVisible = ref(false);
+const helpModalVisible = ref(false);
 const selectedProject = ref<AiProjectVO | null>(null);
 
 const summary = reactive<QuotaSummaryVO>({

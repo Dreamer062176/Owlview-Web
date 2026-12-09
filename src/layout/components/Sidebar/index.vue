@@ -24,6 +24,7 @@ import animateConfig from '@/animate';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
+import { useWorkspaceViewStore } from '@/store/modules/workspaceView';
 import Logo from './Logo.vue';
 import SidebarItem from './SidebarItem.vue';
 
@@ -31,7 +32,21 @@ const route = useRoute();
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
 const permissionStore = usePermissionStore();
-const sidebarRouters = computed<RouteRecordRaw[]>(() => permissionStore.getSidebarRoutes());
+const workspaceViewStore = useWorkspaceViewStore();
+
+const ADMIN_PATH_PREFIXES = ['/mkt-admin', '/mkt-ops', '/system', '/monitor', '/tool', '/workflow', '/demo'];
+
+const sidebarRouters = computed<RouteRecordRaw[]>(() => {
+  const all = permissionStore.getSidebarRoutes();
+  const mode = workspaceViewStore.mode;
+  if (mode === 'all') return all;
+  return all.filter((r) => {
+    const p = r.path || '';
+    if (p === '' || p === '/' || p === '/index') return true;
+    const isAdminRoute = ADMIN_PATH_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
+    return mode === 'admin' ? isAdminRoute : !isAdminRoute;
+  });
+});
 const showLogo = computed(() => settingsStore.sidebarLogo);
 const sideTheme = computed(() => settingsStore.sideTheme);
 const theme = computed(() => settingsStore.theme);

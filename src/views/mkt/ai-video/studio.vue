@@ -64,11 +64,32 @@
       <el-col :xs="24" :lg="11">
         <el-card shadow="never">
           <template #header>
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="font-medium">脚本分镜与 omni 出片</span>
-              <el-select v-model="selectedVideoModel" placeholder="选择视频模型" size="small" class="w-48">
-                <el-option v-for="m in videoModels" :key="m.modelKey" :label="m.name" :value="m.modelKey" />
-              </el-select>
+              <div class="flex flex-wrap items-center gap-2">
+                <el-select v-model="selectedVideoModel" placeholder="选择视频模型" size="small" class="w-44">
+                  <el-option v-for="m in videoModels" :key="m.modelKey" :label="m.name" :value="m.modelKey" />
+                </el-select>
+                <el-button
+                  v-if="detail && detail.scripts.length > 1"
+                  size="small"
+                  type="primary"
+                  plain
+                  :loading="batchRendering"
+                  @click="handleBatchRenderAll"
+                >
+                  一键全部出片
+                </el-button>
+                <el-button
+                  v-if="completedVideos.length >= 2"
+                  size="small"
+                  type="success"
+                  plain
+                  @click="compareDialogVisible = true"
+                >
+                  成片对比择优 ({{ completedVideos.length }})
+                </el-button>
+              </div>
             </div>
           </template>
 
@@ -109,8 +130,11 @@
                     class="max-h-64 w-full rounded border bg-black"
                   />
                   <div class="flex gap-2">
-                    <el-button size="small" type="primary" @click="goPublishWithVideo(latestTaskForScript(script.id)?.outputUrl, script.title)">
+                    <el-button size="small" type="primary" @click="goPublishWithVideo(latestTaskForScript(script.id)?.outputUrl, script.title, script.voice)">
                       带此成片直发挂车
+                    </el-button>
+                    <el-button size="small" @click="handleShareScriptVideo(latestTaskForScript(script.id)?.outputUrl, script.title, script.voice)">
+                      分享看稿链接
                     </el-button>
                     <el-button size="small" @click="openUrl(latestTaskForScript(script.id)?.outputUrl)">
                       新窗口下载/打开
@@ -156,15 +180,42 @@
       v-model:visible="publishDrawerVisible"
       :default-product-id="detail?.project.productId"
       :default-title="publishTitle || detail?.project.title"
+      :default-body="publishBody"
       :default-video-url="publishVideoUrl"
     />
+
+    <el-dialog v-model="compareDialogVisible" title="一品多片 · 成片横向对比择优" width="900px" destroy-on-close>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <el-card v-for="item in completedVideos" :key="item.script.id" shadow="never" class="border">
+          <div class="mb-2 flex items-center justify-between">
+            <div class="truncate font-medium">
+              <el-tag size="small" class="mr-1">{{ item.script.angle || item.script.kind }}</el-tag>
+              {{ item.script.title || `脚本 #${item.script.id}` }}
+            </div>
+          </div>
+          <video :src="item.outputUrl" controls class="max-h-64 w-full rounded border bg-black" />
+          <div class="mt-2 line-clamp-2 text-xs text-gray-500">{{ item.script.voice }}</div>
+          <div class="mt-3 flex justify-end gap-2">
+            <el-button size="small" @click="openUrl(item.outputUrl)">下载</el-button>
+            <el-button
+              size="small"
+              type="primary"
+              @click="compareDialogVisible = false; goPublishWithVideo(item.outputUrl, item.script.title, item.script.voice)"
+            >
+              选此条直发挂车
+            </el-button>
+          </div>
+        </el-card>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { createShareReviewLink } from '@/api/mkt/m2';
 import {
   getAiStudioDetail,
   getAiStudioOptions,
@@ -199,6 +250,8 @@ const router = useRouter();
 const loading = ref(false);
 const savingFacts = ref(false);
 const renderingId = ref<number | null>(null);
+const batchRendering = ref(false);
+const compareDialogVisible = ref(false);
 const detail = ref<AiStudioDetailVO | null>(null);
 const factsMode = ref<'form' | 'json'>('form');
 const factsText = ref('');
@@ -266,6 +319,7 @@ const selectedVideoModel = ref('');
 const publishDrawerVisible = ref(false);
 const publishVideoUrl = ref('');
 const publishTitle = ref('');
+const publishBody = ref('');
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 const projectId = () => String(route.params.id ?? '');
@@ -351,6 +405,44 @@ const handleRender = async (script: AiScriptVO) => {
   }
 };
 
+const completedVideos = computed(() => {
+  const scripts = detail.value?.scripts ?? [];
+  const list: Array<{ script: AiScriptVO; outputUrl: string }> = [];
+  for (const s of scripts) {
+    const task = latestTaskForScript(s.id);
+    if (task?.outputUrl) {
+      list.push({ script: s, outputUrl: task.outputUrl });
+    }
+  }
+  return list;
+});
+
+const handleBatchRenderAll = async () => {
+  if (!selectedVideoModel.value) {
+    ElMessage.warning('请先选择视频模型');
+    return;
+  }
+  const scripts = detail.value?.scripts ?? [];
+  const pendingScripts = scripts.filter((s) => {
+    const t = latestTaskForScript(s.id);
+    return !t || (t.status !== 'running' && t.status !== 'queued' && t.status !== 'succeeded');
+  });
+  if (pendingScripts.length === 0) {
+    ElMessage.info('当前所有脚本均已出片或正在渲染中');
+    return;
+  }
+  batchRendering.value = true;
+  try {
+    for (const s of pendingScripts) {
+      await renderAiScript(s.id, selectedVideoModel.value, s.promptEdit);
+    }
+    ElMessage.success(`已批量提交 ${pendingScripts.length} 条脚本出片任务`);
+    await loadDetail();
+  } finally {
+    batchRendering.value = false;
+  }
+};
+
 const handleRetry = async (stepRunId: number) => {
   await retryAiStepRun(stepRunId);
   ElMessage.success('已重新入队重试该环节');
@@ -360,17 +452,36 @@ const handleRetry = async (stepRunId: number) => {
 const goPublish = () => {
   publishVideoUrl.value = (detail.value?.genTasks ?? []).find((t) => t.outputUrl)?.outputUrl ?? '';
   publishTitle.value = detail.value?.project.title ?? '';
+  publishBody.value = (detail.value?.scripts ?? [])[0]?.voice ?? '';
   publishDrawerVisible.value = true;
 };
 
-const goPublishWithVideo = (url?: string, title?: string) => {
+const goPublishWithVideo = (url?: string, title?: string, voice?: string) => {
   publishVideoUrl.value = url ?? '';
   publishTitle.value = title || detail.value?.project.title || '';
+  publishBody.value = voice ?? '';
   publishDrawerVisible.value = true;
 };
 
 const openUrl = (url?: string) => {
   if (url) window.open(url, '_blank');
+};
+
+const handleShareScriptVideo = async (url?: string, title?: string, voice?: string) => {
+  const res = await createShareReviewLink({
+    title: title || detail.value?.project.title || 'AI 成片审稿',
+    kind: 'video',
+    mediaUrl: url ?? '',
+    scriptText: voice ?? '',
+    expireDays: 7
+  });
+  const fullUrl = `${window.location.origin}${res.data?.sharePath ?? ''}`;
+  try {
+    await navigator.clipboard.writeText(fullUrl);
+    ElMessage.success('已生成 7 天有效免登录看稿链接并复制到剪贴板');
+  } catch {
+    ElMessage.info(`看稿链接：${fullUrl}`);
+  }
 };
 
 onMounted(() => {

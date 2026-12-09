@@ -82,7 +82,10 @@
         </a-form>
       </div>
 
-      <div class="mt-4 border-t pt-3" style="border-color: var(--app-surface-border)">
+      <div class="mt-4 space-y-2 border-t pt-3" style="border-color: var(--app-surface-border)">
+        <a-checkbox v-model:checked="materialAuthorized" class="text-xs">
+          我确认所上传的商品图、参考视频及模特素材拥有合法使用授权
+        </a-checkbox>
         <a-button type="primary" size="large" block :loading="submitting" @click="handleCreate">
           生成营销脚本并进入工作台
         </a-button>
@@ -152,6 +155,7 @@ const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const submitting = ref(false);
+const materialAuthorized = ref(true);
 const uploadingIdx = ref<number | null>(null);
 const uploadingVideo = ref(false);
 const linkedProductTitle = ref('');
@@ -241,6 +245,10 @@ const prefillFromProduct = async () => {
 };
 
 const handleCreate = async () => {
+  if (!materialAuthorized.value) {
+    message.warning('请先勾选确认上传素材的合法使用授权');
+    return;
+  }
   const validImages = form.productImages.map((item) => item.trim()).filter(Boolean);
   if (!form.title.trim()) {
     message.warning('请输入项目标题');

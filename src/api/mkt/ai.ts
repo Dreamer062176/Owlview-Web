@@ -44,6 +44,22 @@ export interface AiModelVO {
   sort: number;
 }
 
+export interface PulledModelVO {
+  id: string;
+  capability: string;
+  exists: boolean;
+}
+
+export interface ModelDiscoverVO {
+  models: PulledModelVO[];
+  total: number;
+}
+
+export interface ModelImportVO {
+  created: number;
+  skipped: number;
+}
+
 export interface AiChannelHealthVO {
   channelId: number;
   status: string;
@@ -173,6 +189,14 @@ export const checkAiChannelHealth = (channelId: number): AxiosPromise<AiChannelH
   request({ url: `/mkt/admin/ai/channels/${channelId}/health`, method: 'post' });
 export const listAiModels = (channelId?: number): AxiosPromise<AiModelVO[]> =>
   request({ url: '/mkt/admin/ai/models', method: 'get', params: { channelId } });
+export const discoverAiModels = (
+  channelId: number,
+  data: { plainSecret?: string; secretId?: number }
+): AxiosPromise<ModelDiscoverVO> => request({ url: `/mkt/admin/ai/channels/${channelId}/models/discover`, method: 'post', data });
+export const importAiModels = (
+  channelId: number,
+  items: Array<{ upstreamModel: string; name: string; capability: string }>
+): AxiosPromise<ModelImportVO> => request({ url: `/mkt/admin/ai/channels/${channelId}/models/import`, method: 'post', data: { items } });
 export const saveAiModel = (data: Partial<AiModelVO>): AxiosPromise<AiModelVO> =>
   request({ url: '/mkt/admin/ai/models', method: 'post', data });
 export const toggleAiModel = (id: number, enabled: boolean): AxiosPromise<void> =>

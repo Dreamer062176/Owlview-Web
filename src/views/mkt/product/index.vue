@@ -77,11 +77,12 @@
               </template>
 
               <template v-else-if="column.key === 'actions'">
-                <a-space>
-                  <a-button type="link" size="small" @click="goAiVideo(record)">去生成 AI 成片</a-button>
+                <a-space :size="4">
+                  <a-button type="link" size="small" @click="goAiVideo(record)">去成片</a-button>
+                  <a-button type="link" size="small" @click="openEffect(record)">看效果</a-button>
                   <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-                  <a-popconfirm :title="`确认删除商品「${record.title}」吗？`" @confirm="handleDelete(record)">
-                    <a-button type="link" size="small" danger>删除</a-button>
+                  <a-popconfirm :title="`将商品「${record.title}」移入回收站（可随时恢复）？`" @confirm="handleArchive(record)">
+                    <a-button type="link" size="small" danger>归档</a-button>
                   </a-popconfirm>
                 </a-space>
               </template>
@@ -111,6 +112,32 @@
             </template>
           </a-table>
         </a-tab-pane>
+        <a-tab-pane key="archived" :tab="`回收站 (${archivedRows.length})`">
+          <div class="mb-3 flex items-center justify-between">
+            <a-typography-text type="secondary" class="text-xs">
+              已归档商品不会在新建成片与发布时出现，可随时一键恢复或彻底删除
+            </a-typography-text>
+            <a-button size="small" @click="loadArchived">刷新回收站</a-button>
+          </div>
+          <a-table :columns="localColumns" :data-source="archivedRows" row-key="id" size="small" :pagination="false">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'product'">
+                <div class="font-medium">{{ record.title }}</div>
+              </template>
+              <template v-else-if="column.key === 'links'">
+                <span class="text-xs opacity-60">{{ record.links?.length || 0 }} 个平台链接</span>
+              </template>
+              <template v-else-if="column.key === 'actions'">
+                <a-space>
+                  <a-button type="link" size="small" @click="handleRestore(record)">恢复</a-button>
+                  <a-popconfirm :title="`彻底删除「${record.title}」后不可恢复，确认吗？`" @confirm="handleDelete(record)">
+                    <a-button type="link" size="small" danger>彻底删除</a-button>
+                  </a-popconfirm>
+                </a-space>
+              </template>
+            </template>
+          </a-table>
+        </a-tab-pane>
       </a-tabs>
     </a-card>
 
@@ -120,6 +147,8 @@
       :enabled-platforms="enabledPlatforms"
       @saved="loadProducts"
     />
+
+    <ProductEffectDrawer v-model:visible="effectVisible" :product="effectProduct" />
   </div>
 </template>
 
@@ -128,10 +157,11 @@ import { message } from 'ant-design-vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
-import { deleteProduct, listProducts } from '@/api/mkt/product';
+import { archiveProduct, deleteProduct, listProducts, restoreProduct } from '@/api/mkt/product';
 import { listSyncedShopItems, pairShopItemToProduct, type ShopItemVO } from '@/api/mkt/publish';
 import type { PlatformTypeVO, ProductVO } from '@/api/mkt/types';
 import ProductDrawer from './ProductDrawer.vue';
+import ProductEffectDrawer from './ProductEffectDrawer.vue';
 
 const localColumns = [
   { title: '商品', key: 'product', width: 280 },
@@ -149,15 +179,18 @@ const shopColumns = [
 ];
 
 const router = useRouter();
-const activeTab = ref<'local' | 'shop'>('local');
+const activeTab = ref<'local' | 'shop' | 'archived'>('local');
 const loading = ref(false);
 const errorMessage = ref('');
 const rows = ref<ProductVO[]>([]);
+const archivedRows = ref<ProductVO[]>([]);
 const shopItems = ref<ShopItemVO[]>([]);
 const total = ref(0);
 const enabledPlatforms = ref<PlatformTypeVO[]>([]);
 const drawerVisible = ref(false);
 const editingRow = ref<ProductVO | null>(null);
+const effectVisible = ref(false);
+const effectProduct = ref<ProductVO | null>(null);
 
 const query = reactive({
   pageNum: 1,
@@ -194,7 +227,8 @@ const loadProducts = async () => {
       pageNum: query.pageNum,
       pageSize: query.pageSize,
       keyword: query.keyword || undefined,
-      productType: query.productType || undefined
+      productType: query.productType || undefined,
+      status: 'active'
     });
     rows.value = res.data?.rows ?? [];
     total.value = res.data?.total ?? 0;
@@ -226,10 +260,32 @@ const openEdit = (row: ProductVO) => {
   drawerVisible.value = true;
 };
 
+const openEffect = (row: ProductVO) => {
+  effectProduct.value = row;
+  effectVisible.value = true;
+};
+
+const loadArchived = async () => {
+  const res = await listProducts({ pageNum: 1, pageSize: 50, status: 'archived' });
+  archivedRows.value = res.data?.rows ?? [];
+};
+
+const handleArchive = async (row: ProductVO) => {
+  await archiveProduct(row.id);
+  message.success('已移入回收站，可随时恢复');
+  await Promise.all([loadProducts(), loadArchived()]);
+};
+
+const handleRestore = async (row: ProductVO) => {
+  await restoreProduct(row.id);
+  message.success('商品已恢复');
+  await Promise.all([loadProducts(), loadArchived()]);
+};
+
 const handleDelete = async (row: ProductVO) => {
   await deleteProduct(row.id);
-  message.success('删除成功');
-  await loadProducts();
+  message.success('已彻底删除');
+  await Promise.all([loadProducts(), loadArchived()]);
 };
 
 const goAiVideo = (row: ProductVO) => {
@@ -249,6 +305,6 @@ const handlePairShopItem = async (shopItemId: number, productId: number) => {
 };
 
 onMounted(() => {
-  void Promise.all([loadPlatforms(), loadProducts(), loadShopItems()]);
+  void Promise.all([loadPlatforms(), loadProducts(), loadArchived(), loadShopItems()]);
 });
 </script>

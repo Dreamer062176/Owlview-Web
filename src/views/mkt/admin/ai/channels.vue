@@ -49,7 +49,10 @@
           <template #header>
             <div class="flex items-center justify-between">
               <span class="font-medium">模型列表（启用前校验连通性）</span>
-              <el-button v-if="currentChannel" size="small" type="primary" @click="modelDialog = true">新增模型</el-button>
+              <div v-if="currentChannel" class="flex gap-2">
+                <el-button size="small" @click="pullDialog = true">拉取模型</el-button>
+                <el-button size="small" type="primary" @click="modelDialog = true">新增模型</el-button>
+              </div>
             </div>
           </template>
           <el-table v-if="currentChannel" :data="models" border size="small">
@@ -100,6 +103,8 @@
       </template>
     </el-dialog>
 
+    <ModelPullDialog v-model="pullDialog" :channel="currentChannel" :secrets="secrets" @imported="reloadCurrent" />
+
     <el-dialog v-model="modelDialog" title="新增模型" width="460px">
       <el-form :model="modelForm" label-width="95px">
         <el-form-item label="Model Key"><el-input v-model="modelForm.modelKey" /></el-form-item>
@@ -126,6 +131,7 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
+import ModelPullDialog from './ModelPullDialog.vue';
 import {
   addChannelSecret,
   checkAiChannelHealth,
@@ -152,6 +158,7 @@ const models = ref<AiModelVO[]>([]);
 const channelDialog = ref(false);
 const secretDialog = ref(false);
 const modelDialog = ref(false);
+const pullDialog = ref(false);
 
 const channelForm = reactive({ channelKey: '', name: '', pluginKey: 'openai', baseUrl: '' });
 const secretForm = reactive({ secretName: '', plainSecret: '', weight: 1 });
@@ -209,6 +216,12 @@ const handleDeleteSecret = async (id: number) => {
   await deleteChannelSecret(id);
   ElMessage.success('已删除密钥');
   if (currentChannel.value) await selectChannel(currentChannel.value);
+};
+
+const reloadCurrent = async () => {
+  if (currentChannel.value) {
+    await selectChannel(currentChannel.value);
+  }
 };
 
 const handleProbe = async (channelId: number) => {

@@ -2,7 +2,7 @@
   <a-drawer
     :open="visible"
     title="直发并挂小黄车"
-    :width="520"
+    :width="560"
     destroy-on-close
     @close="emit('update:visible', false)"
   >
@@ -14,22 +14,87 @@
           </a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="发布标题">
-        <a-input v-model:value="form.title" placeholder="短视频标题与前3秒钩子" />
+
+      <a-form-item v-if="platformAccounts.length > 0" label="多账号矩阵分发（可多选，留空则按单任务创建）">
+        <a-select
+          v-model:value="selectedAccountIds"
+          mode="multiple"
+          allow-clear
+          placeholder="选择要同时分发的官方账号"
+          class="w-full"
+        >
+          <a-select-option v-for="acc in platformAccounts" :key="acc.id" :value="acc.id">
+            {{ acc.accountName }} (#{{ acc.id }})
+          </a-select-option>
+        </a-select>
       </a-form-item>
+
+      <a-form-item :label="`发布标题（建议 ≤ ${titleLimit} 字）`">
+        <a-input
+          v-model:value="form.title"
+          :maxlength="titleLimit + 20"
+          show-count
+          placeholder="短视频标题与前 3 秒钩子（自动从成片/文案带入）"
+        />
+        <div v-if="form.title.length > titleLimit" class="mt-1 text-xs text-amber-600">
+          当前标题 {{ form.title.length }} 字，超出 {{ form.platform }} 建议上限（{{ titleLimit }} 字），可能被平台截断
+        </div>
+      </a-form-item>
+
+      <a-form-item label="发布正文 / 口播简介">
+        <a-textarea
+          v-model:value="form.body"
+          :rows="3"
+          placeholder="自动预填成片口播稿或文案正文，可微调"
+        />
+      </a-form-item>
+
+      <a-form-item :label="`话题标签（建议 ≤ ${hashtagLimit} 个，空格或逗号分隔）`">
+        <a-input
+          v-model:value="hashtagInput"
+          placeholder="如：好物推荐 居家必备 源头工厂"
+        />
+        <div v-if="parsedHashtags.length > hashtagLimit" class="mt-1 text-xs text-amber-600">
+          当前已填 {{ parsedHashtags.length }} 个话题，超出平台建议上限（{{ hashtagLimit }} 个）
+        </div>
+      </a-form-item>
+
       <a-form-item label="成片视频 URL">
         <a-input v-model:value="form.videoUrl" placeholder="自动带入成片地址，或手动粘贴" />
       </a-form-item>
+
+      <a-form-item label="视频封面图 URL（选填）">
+        <a-input v-model:value="form.coverUrl" placeholder="留空将使用视频首帧，或粘贴封面图链接" />
+      </a-form-item>
+
       <a-form-item label="待挂商品 item_id（多个用逗号分隔）">
         <a-input v-model:value="cartItemIdInput" placeholder="如：369852147" />
+        <div v-if="!form.productId" class="mt-1 text-xs opacity-65">
+          尚未关联商品？可先导出素材，或
+          <a class="text-[#1677ff] underline" @click="goProductLib">去商品库补建并绑定 item_id</a>
+        </div>
       </a-form-item>
     </a-form>
 
     <a-alert v-if="fallbackInfo" type="warning" show-icon :message="fallbackInfo" class="mt-3">
       <template #description>
-        <a-space class="mt-2">
-          <a-button size="small" :loading="exporting" @click="handleExport">导出素材包与待挂 ID</a-button>
-          <a-button size="small" type="primary" @click="handleMarkPublished">我已手动发布</a-button>
+        <div class="mt-1 text-xs opacity-80">
+          降级闭环步骤：① 导出素材包 → ② 平台发布后标记已发 → ③ 手动挂车后标记已挂车 → ④ 回填播放/成交数据
+        </div>
+        <a-space wrap class="mt-2">
+          <a-button size="small" :loading="exporting" @click="handleExport">1. 导出素材包</a-button>
+          <a-button size="small" type="primary" :disabled="markedPublished" @click="handleMarkPublished">
+            {{ markedPublished ? '✓ 已标记已发' : '2. 我已手动发布' }}
+          </a-button>
+          <a-button
+            v-if="hasCartItems"
+            size="small"
+            :disabled="markedCartAttached"
+            @click="handleMarkCartAttached"
+          >
+            {{ markedCartAttached ? '✓ 已标记挂车' : '3. 我已手动挂车' }}
+          </a-button>
+          <a-button size="small" type="link" @click="goPublishDetail">4. 去详情回填效果 →</a-button>
         </a-space>
       </template>
     </a-alert>
@@ -45,13 +110,18 @@
 
 <script setup lang="ts">
 import { message } from 'ant-design-vue';
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
 import {
+  createBatchPublishJobs,
   createPublishJob,
   exportPublishJob,
+  listPlatformAccounts,
+  markPublishCartAttached,
   markPublishJobDone,
-  submitPublishJob
+  submitPublishJob,
+  type PlatformAccountVO
 } from '@/api/mkt/publish';
 import type { PlatformTypeVO } from '@/api/mkt/types';
 
@@ -60,6 +130,9 @@ const props = defineProps<{
   defaultProductId?: number;
   defaultAssetId?: number;
   defaultTitle?: string;
+  defaultBody?: string;
+  defaultHashtags?: string[];
+  defaultCoverUrl?: string;
   defaultItemId?: string;
   defaultVideoUrl?: string;
 }>();
@@ -69,24 +142,66 @@ const emit = defineEmits<{
   submitted: [];
 }>();
 
+const router = useRouter();
 const platforms = ref<PlatformTypeVO[]>([]);
+const allAccounts = ref<PlatformAccountVO[]>([]);
+const selectedAccountIds = ref<number[]>([]);
 const submitting = ref(false);
 const exporting = ref(false);
 const fallbackInfo = ref('');
 const createdJobId = ref<number | null>(null);
+const markedPublished = ref(false);
+const markedCartAttached = ref(false);
 const cartItemIdInput = ref('');
+const hashtagInput = ref('');
 
 const form = reactive({
   platform: '',
   assetId: 1,
   productId: undefined as number | undefined,
   title: '',
+  body: '',
+  coverUrl: '',
   videoUrl: ''
 });
 
+const titleLimit = computed(() => {
+  if (form.platform === 'xhs') return 20;
+  if (form.platform === 'douyin' || form.platform === 'kuaishou') return 55;
+  return 60;
+});
+
+const hashtagLimit = computed(() => {
+  if (form.platform === 'douyin') return 5;
+  if (form.platform === 'xhs') return 10;
+  return 8;
+});
+
+const parsedHashtags = computed(() =>
+  hashtagInput.value
+    .split(/[,，\s#]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
+
+const hasCartItems = computed(() =>
+  cartItemIdInput.value
+    .split(/[,，\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean).length > 0
+);
+
+const platformAccounts = computed(() =>
+  allAccounts.value.filter((a) => a.platform === form.platform && a.status === 'active')
+);
+
 const loadPlatforms = async () => {
-  const res = await listEnabledPlatformTypes();
+  const [res, accRes] = await Promise.all([
+    listEnabledPlatformTypes(),
+    listPlatformAccounts().catch(() => null)
+  ]);
   platforms.value = res.data ?? [];
+  allAccounts.value = accRes?.data ?? [];
   if (!form.platform && platforms.value.length > 0) {
     form.platform = platforms.value[0].platformKey;
   }
@@ -98,11 +213,17 @@ watch(
     if (!open) return;
     fallbackInfo.value = '';
     createdJobId.value = null;
+    markedPublished.value = false;
+    markedCartAttached.value = false;
+    selectedAccountIds.value = [];
     form.productId = props.defaultProductId;
     form.assetId = props.defaultAssetId ?? 1;
     form.title = props.defaultTitle ?? '';
+    form.body = props.defaultBody ?? '';
+    form.coverUrl = props.defaultCoverUrl ?? '';
     form.videoUrl = props.defaultVideoUrl ?? '';
     cartItemIdInput.value = props.defaultItemId ?? '';
+    hashtagInput.value = (props.defaultHashtags ?? []).join(' ');
   }
 );
 
@@ -117,19 +238,32 @@ const handleDirectSubmit = async () => {
       .split(/[,，\s]+/)
       .map((s) => s.trim())
       .filter(Boolean);
-    const createRes = await createPublishJob({
+    const basePayload = {
       platform: form.platform,
       assetId: form.assetId,
       productId: form.productId,
       cartItemIds,
       title: form.title,
-      videoUrl: form.videoUrl
-    });
+      body: form.body,
+      hashtags: parsedHashtags.value,
+      coverUrl: form.coverUrl,
+      videoUrl: form.videoUrl,
+      accountIds: selectedAccountIds.value
+    };
+    if (selectedAccountIds.value.length > 1) {
+      const batchRes = await createBatchPublishJobs(basePayload);
+      const ids = batchRes.data ?? [];
+      message.success(`已为 ${ids.length} 个账号批量创建矩阵分发任务，可在发布中心分别跟踪与提交`);
+      emit('submitted');
+      emit('update:visible', false);
+      return;
+    }
+    const createRes = await createPublishJob(basePayload);
     const jobId = createRes.data;
     createdJobId.value = jobId;
     const submitRes = await submitPublishJob(jobId);
     if (!submitRes.data?.accepted) {
-      fallbackInfo.value = `${submitRes.data?.reason || '官方接口申请中'}，请导出素材包手动发布后点击「我已手动发布」。`;
+      fallbackInfo.value = `${submitRes.data?.reason || '官方接口申请中'}，请按以下降级步骤完成闭环。`;
       emit('submitted');
       return;
     }
@@ -162,9 +296,28 @@ const handleExport = async () => {
 const handleMarkPublished = async () => {
   if (!createdJobId.value) return;
   await markPublishJobDone(createdJobId.value);
+  markedPublished.value = true;
   message.success('已标记为已发布');
   emit('submitted');
+};
+
+const handleMarkCartAttached = async () => {
+  if (!createdJobId.value) return;
+  await markPublishCartAttached(createdJobId.value);
+  markedCartAttached.value = true;
+  message.success('已标记为已挂车');
+  emit('submitted');
+};
+
+const goPublishDetail = () => {
+  if (!createdJobId.value) return;
   emit('update:visible', false);
+  void router.push(`/mkt/publish/${createdJobId.value}`);
+};
+
+const goProductLib = () => {
+  emit('update:visible', false);
+  void router.push('/mkt/product');
 };
 
 onMounted(() => {

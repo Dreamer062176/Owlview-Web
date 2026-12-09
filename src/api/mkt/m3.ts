@@ -129,8 +129,32 @@ export const runCanvasNode = (
 ): AxiosPromise<CanvasTaskVO> =>
   request({ url: `/mkt/canvas/${id}/nodes/${nodeId}/run`, method: 'post', data });
 
+export interface ProductEffectVO {
+  productId: number;
+  aiProjectCount: number;
+  publishCount: number;
+  publishedCount: number;
+  cartAttachedCount: number;
+  totalPlays: number;
+  totalCartClicks: number;
+  totalGmvFen: number;
+  projects: Array<{ id: number; title: string; coverUrl?: string; createTime: string }>;
+  publishJobs: PublishJobVO[];
+  metrics: Array<{
+    id: number;
+    publishJobId: number;
+    capturedAt: string;
+    plays: number;
+    cartClicks: number;
+    gmvFen: number;
+    extraJson?: string;
+  }>;
+}
+
 // 日历与数据看板
 export const listCalendarPublishJobs = (): AxiosPromise<PublishJobVO[]> =>
   request({ url: '/mkt/publish/calendar', method: 'get' });
 export const getDashboardOverview = (): AxiosPromise<DashboardOverviewVO> =>
   request({ url: '/mkt/dashboard', method: 'get' });
+export const getProductEffectOverview = (productId: number | string): AxiosPromise<ProductEffectVO> =>
+  request({ url: `/mkt/dashboard/product/${productId}`, method: 'get' });

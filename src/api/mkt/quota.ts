@@ -31,6 +31,25 @@ export const pageAdminQuotaAccounts = (
   });
 };
 
+export interface QuotaMemberUsageVO {
+  id: number;
+  tenantId: number;
+  userId: number;
+  monthlyLimit?: number;
+  monthKey: string;
+  usedPoints: number;
+  updateTime?: string;
+}
+
+/** 商家端按月查询团队成员额度用量明细 */
+export const listQuotaMemberUsage = (monthKey?: string): AxiosPromise<QuotaMemberUsageVO[]> => {
+  return request({
+    url: '/mkt/quota/member-usage',
+    method: 'get',
+    params: { monthKey }
+  });
+};
+
 /** 系统管理员调增或调减租户额度 */
 export const adjustAdminQuota = (data: QuotaAdminAdjustBO): AxiosPromise<QuotaSummaryVO> => {
   return request({

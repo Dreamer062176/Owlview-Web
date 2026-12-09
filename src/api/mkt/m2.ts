@@ -140,15 +140,27 @@ export const pageToolRecords = (query: PageQuery): AxiosPromise<PageResult<GenAs
 export const generateToolAsset = (data: { toolKey: string; modelKey?: string; prompt: string }): AxiosPromise<GenAssetVO> =>
   request({ url: '/mkt/tool/generate', method: 'post', data });
 
-// 团队
+export interface MktUserProfileVO {
+  userId?: number;
+  persona: string;
+  toolOrderJson?: string;
+}
+
+// 团队与个人业务身份
 export const listTeamMembers = (): AxiosPromise<TeamMemberVO[]> => request({ url: '/mkt/team/members', method: 'get' });
 export const createTeamInvite = (role: string, maxUses: number): AxiosPromise<InviteVO> =>
   request({ url: '/mkt/team/invite', method: 'post', data: { role, maxUses } });
 export const updateTeamMemberLimit = (id: number, monthlyLimit: number | null): AxiosPromise<void> =>
   request({ url: `/mkt/team/members/${id}/limit`, method: 'put', data: { monthlyLimit } });
+export const getMktUserProfile = (): AxiosPromise<MktUserProfileVO> =>
+  request({ url: '/mkt/profile', method: 'get' });
+export const saveMktUserProfile = (persona: string, toolOrderJson?: string): AxiosPromise<MktUserProfileVO> =>
+  request({ url: '/mkt/profile', method: 'put', data: { persona, toolOrderJson } });
 
 // 充值与支付
 export const listPayProducts = (): AxiosPromise<PayProductVO[]> => request({ url: '/mkt/pay/products', method: 'get' });
+export const pageMyPayOrders = (query: PageQuery): AxiosPromise<PageResult<PayOrderVO>> =>
+  request({ url: '/mkt/pay/orders', method: 'get', params: query });
 export const createPayOrder = (payProductId: number, provider: string): AxiosPromise<PayOrderVO> =>
   request({ url: '/mkt/pay/order', method: 'post', data: { payProductId, provider } });
 export const listAdminPayProducts = (): AxiosPromise<PayProductVO[]> =>
@@ -157,3 +169,73 @@ export const saveAdminPayProduct = (data: Partial<PayProductVO>): AxiosPromise<P
   request({ url: '/mkt/admin/pay/products', method: 'post', data });
 export const pageAdminPayOrders = (query: PageQuery): AxiosPromise<PageResult<PayOrderVO>> =>
   request({ url: '/mkt/admin/pay/orders', method: 'get', params: query });
+
+// 平台运营总览 / 租户列表 / 通用词库（系统管理员）
+export interface AdminOpsOverviewVO {
+  totalTenants: number;
+  activeTenants: number;
+  totalAvailablePoints: number;
+  totalRechargedPoints: number;
+  totalConsumedPoints: number;
+  recentCallTotal: number;
+  recentCallFailed: number;
+  recentFailRatePct: number;
+  avgLatencyMs: number;
+  modelStats: Array<{ modelKey: string; calls: number; failed: number; quotaPoints: number }>;
+  channelHealth: Array<{ id: number; channelId: number; status: string; latencyMs: number; message: string; checkedAt: string }>;
+}
+
+export interface AdminTenantOpsVO {
+  tenantId: number;
+  availablePoints: number;
+  frozenPoints: number;
+  totalRecharged: number;
+  totalConsumed: number;
+  memberCount: number;
+  aiProjectCount: number;
+  publishCount: number;
+  updateTime?: string;
+}
+
+export interface GlobalBansVO {
+  words: string[];
+  domesticPlatforms: Array<{ platformKey: string; name: string; wordCount: number }>;
+}
+
+export const getAdminOpsOverview = (): AxiosPromise<AdminOpsOverviewVO> =>
+  request({ url: '/mkt/admin/ops/overview', method: 'get' });
+export const pageAdminTenants = (query: PageQuery & { tenantId?: number }): AxiosPromise<PageResult<AdminTenantOpsVO>> =>
+  request({ url: '/mkt/admin/ops/tenants', method: 'get', params: query });
+export const getAdminGlobalBans = (): AxiosPromise<GlobalBansVO> =>
+  request({ url: '/mkt/admin/ops/global-bans', method: 'get' });
+export const syncAdminGlobalBans = (words: string[]): AxiosPromise<{ syncedPlatformCount: number; wordCount: number }> =>
+  request({ url: '/mkt/admin/ops/global-bans', method: 'put', data: { words } });
+
+// 免登录限时只读看稿分享
+export interface ShareReviewResultVO {
+  token: string;
+  sharePath: string;
+  expireAt: string;
+}
+
+export interface PublicShareReviewVO {
+  title: string;
+  kind: string;
+  mediaUrl: string;
+  scriptText: string;
+  watermark: string;
+  createdAt: string;
+  expireAt: string;
+}
+
+export const createShareReviewLink = (data: {
+  title: string;
+  kind: string;
+  mediaUrl?: string;
+  scriptText?: string;
+  watermark?: string;
+  expireDays?: number;
+}): AxiosPromise<ShareReviewResultVO> => request({ url: '/mkt/share/create', method: 'post', data });
+
+export const getPublicShareReview = (token: string): AxiosPromise<PublicShareReviewVO> =>
+  request({ url: `/mkt/share/public/${token}`, method: 'get', headers: { isToken: false } });

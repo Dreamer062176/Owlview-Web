@@ -76,7 +76,12 @@
         </el-form-item>
       </template>
 
-      <el-divider content-position="left">平台挂车与货盘 ID</el-divider>
+      <el-divider content-position="left">
+        <span>平台挂车与货盘 ID</span>
+        <el-button link type="primary" size="small" class="ml-2" @click="itemIdGuideVisible = true">
+          如何获取 item_id？
+        </el-button>
+      </el-divider>
       <div class="space-y-3">
         <div
           v-for="(link, idx) in form.links"
@@ -121,6 +126,33 @@
       <el-button @click="emit('update:visible', false)">取消</el-button>
       <el-button type="primary" :loading="submitting" @click="handleSubmit">保存商品</el-button>
     </template>
+
+    <el-dialog v-model="itemIdGuideVisible" title="如何获取平台商品 item_id？" width="520px" append-to-body>
+      <div class="space-y-3 text-sm leading-6">
+        <div class="rounded bg-blue-50 p-3 text-xs text-blue-700">
+          <strong>item_id</strong> 是挂小黄车/商品卡的唯一主键。未填写时仍可先生成成片与导出素材包，后续再补填。
+        </div>
+        <div>
+          <strong>1. 抖音小店 / 抖店后台：</strong>
+          进入「抖店后台 → 商品 → 商品管理」，在商品标题下方复制「商品 ID」（通常为 19 位纯数字，如 <code>369852147...</code>）。
+        </div>
+        <div>
+          <strong>2. 抖音橱窗 / 精选联盟：</strong>
+          在抖音 APP 选品广场点开商品 → 点击右上角「分享 → 复制链接」，链接中的 <code>id=</code> 后方数字即为 <code>item_id</code>。
+        </div>
+        <div>
+          <strong>3. 抖音团购 / 本地生活：</strong>
+          进入「抖音来客 → 商品管理 → 团购商品」，复制对应套餐的「商品 ID」即可。
+        </div>
+        <div>
+          <strong>4. 官方货盘自动同步：</strong>
+          官方接口审批通过并完成平台授权后，可在「商品库 → 平台货盘」一键拉取配对，无需手填。
+        </div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="itemIdGuideVisible = false">我知道了</el-button>
+      </template>
+    </el-dialog>
   </el-drawer>
 </template>
 
@@ -162,6 +194,7 @@ const formRef = ref<FormInstance>();
 const submitting = ref(false);
 const scraping = ref(false);
 const uploadingCover = ref(false);
+const itemIdGuideVisible = ref(false);
 
 const handleUploadCover = async (opt: UploadRequestOptions) => {
   uploadingCover.value = true;
