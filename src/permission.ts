@@ -13,7 +13,7 @@ import router from './router';
 const NProgress = ('default' in NProgressModule ? NProgressModule.default : NProgressModule) as typeof NProgressModule;
 
 NProgress.configure({ showSpinner: false });
-const whiteList = ['/login', '/register', '/social-callback', '/register*', '/register/*', '/mkt-share/*'];
+const whiteList = ['/', '/login', '/register', '/social-callback', '/register*', '/register/*', '/mkt-share/*'];
 
 const isWhiteList = (path: string) => {
   return whiteList.some(pattern => isPathMatch(pattern, path));
@@ -24,9 +24,9 @@ router.beforeEach(async (to, from) => {
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title as string);
     /* has token*/
-    if (to.path === '/login') {
+    if (to.path === '/login' || to.path === '/') {
       NProgress.done();
-      return { path: '/' };
+      return { path: '/mkt/home' };
     } else if (isWhiteList(to.path)) {
       return true;
     } else {

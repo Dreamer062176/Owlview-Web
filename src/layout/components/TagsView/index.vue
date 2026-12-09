@@ -181,7 +181,7 @@ const isFirstView = () => {
     return false;
   }
   try {
-    return tag.fullPath === '/index' || tag.fullPath === visitedViews.value[1]?.fullPath;
+    return tag.fullPath === '/mkt/home' || tag.fullPath === visitedViews.value[1]?.fullPath;
   } catch {
     return false;
   }

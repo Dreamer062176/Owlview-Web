@@ -42,7 +42,7 @@ const sidebarRouters = computed<RouteRecordRaw[]>(() => {
   if (mode === 'all') return all;
   return all.filter((r) => {
     const p = r.path || '';
-    if (p === '' || p === '/' || p === '/index') return true;
+    if (p === '' || p === '/') return true;
     const isAdminRoute = ADMIN_PATH_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
     return mode === 'admin' ? isAdminRoute : !isAdminRoute;
   });

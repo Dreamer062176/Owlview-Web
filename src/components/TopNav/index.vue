@@ -45,7 +45,7 @@ import { isHttp } from '@/utils/validate';
 // 顶部栏初始数
 const visibleNumber = ref<number>(-1);
 // 隐藏侧边栏路由
-const hideList = ['/index', '/user/profile'];
+const hideList = ['/user/profile'];
 
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
@@ -99,9 +99,6 @@ const childrenMenus = computed(() => {
 const activeMenu = computed(() => {
   const { meta } = route;
   let path = meta.activeMenu || route.path;
-  if (path === '/index' || route.path === '/index') {
-    path = '/system/user';
-  }
   let activePath = path;
   if (path !== undefined && path.lastIndexOf('/') > 0 && hideList.indexOf(path) === -1) {
     const tmpPath = path.substring(1, path.length);
