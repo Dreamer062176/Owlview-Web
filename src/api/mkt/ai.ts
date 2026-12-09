@@ -122,11 +122,23 @@ export interface AiScriptVO {
   promptEdit?: string;
 }
 
+export interface AiGenTaskVO {
+  id: number;
+  bizType: string;
+  bizId: string;
+  modelKey: string;
+  status: string;
+  outputUrl?: string;
+  error?: string;
+  createTime: string;
+}
+
 export interface AiStudioDetailVO {
   project: AiProjectVO;
   rounds: AiRoundVO[];
   stepRuns: AiStepRunVO[];
   scripts: AiScriptVO[];
+  genTasks?: AiGenTaskVO[];
 }
 
 export interface CreateAiProjectBO {

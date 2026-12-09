@@ -46,13 +46,15 @@ const activeMenu = computed(() => {
   return path;
 });
 
-const bgColor = computed(() => (sideTheme.value === 'theme-dark' ? '#111827' : '#ffffff'));
-const textColor = computed(() => (sideTheme.value === 'theme-dark' ? '#e5edf8' : '#1f2937'));
+const isDarkMenu = computed(() => settingsStore.dark || sideTheme.value === 'theme-dark');
+const bgColor = computed(() => (isDarkMenu.value ? '#121212' : '#ffffff'));
+const textColor = computed(() => (isDarkMenu.value ? '#a3a3a3' : '#434343'));
+const activeColor = computed(() => (isDarkMenu.value ? '#ffffff' : '#1677ff'));
 const menuStyle = computed(() => ({
   backgroundColor: bgColor.value,
   '--el-menu-bg-color': bgColor.value,
   '--el-menu-text-color': textColor.value,
-  '--el-menu-active-color': theme.value
+  '--el-menu-active-color': activeColor.value
 }));
 </script>
 

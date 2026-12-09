@@ -98,7 +98,7 @@
     <div class="drawer-item">
       <span>深色模式</span>
       <span class="comp-style">
-        <el-switch v-model="isDark" class="drawer-switch" @change="toggleDark" />
+        <el-switch v-model="isDark" class="drawer-switch" />
       </span>
     </div>
     <div class="drawer-item">
@@ -190,11 +190,12 @@ const storeSettings = computed(() => settingsStore);
 const predefineColors = ref(['#409EFF', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#00ced1', '#1e90ff', '#c71585']);
 const navType = ref(settingsStore.navType);
 const radiusBase = ref(settingsStore.radiusBase);
-// 是否暗黑模式
-const isDark = useDark({
-  storageKey: 'useDarkKey',
-  valueDark: 'dark',
-  valueLight: 'light'
+// 统一复用 settingsStore.dark（单一数据源，避免重复 useDark 实例在刷新时互相覆盖 html.dark）
+const isDark = computed({
+  get: () => settingsStore.dark,
+  set: (val: boolean) => {
+    settingsStore.dark = val;
+  }
 });
 // 匹配菜单颜色
 watch(isDark, () => {
@@ -204,7 +205,6 @@ watch(isDark, () => {
     settingsStore.sideTheme = sideTheme.value;
   }
 });
-const toggleDark = () => useToggle(isDark);
 
 /** 菜单导航设置 */
 watch(

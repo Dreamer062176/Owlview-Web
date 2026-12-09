@@ -44,6 +44,8 @@ export interface ToolVO {
   name: string;
   capability: string;
   description: string;
+  enabled?: boolean;
+  sort?: number;
 }
 
 export interface GenAssetVO {
@@ -95,11 +97,27 @@ export interface PayOrderVO {
   createTime: string;
 }
 
+export interface GenerateCopyResult {
+  platform: string;
+  modelKey: string;
+  title: string;
+  body: string;
+  hashtags: string;
+  voiceover: string;
+  flags: ComplianceHit[];
+}
+
 // 文案与合规扫描
 export const pageCopies = (query: PageQuery): AxiosPromise<PageResult<CopyVO>> =>
   request({ url: '/mkt/copy/list', method: 'get', params: query });
 export const scanCopyText = (platform: string, content: string): AxiosPromise<ComplianceHit[]> =>
   request({ url: '/mkt/copy/scan', method: 'post', data: { platform, content } });
+export const generateCopyByAi = (data: {
+  productId?: number;
+  platform: string;
+  modelKey?: string;
+  hint?: string;
+}): AxiosPromise<GenerateCopyResult> => request({ url: '/mkt/copy/generate', method: 'post', data });
 export const saveCopyRecord = (data: Partial<CopyVO>): AxiosPromise<CopyVO> =>
   request({ url: '/mkt/copy', method: 'post', data });
 
@@ -114,6 +132,9 @@ export const saveBrandKit = (data: BrandKitVO): AxiosPromise<BrandKitVO> =>
 
 // 工具箱
 export const listTools = (): AxiosPromise<ToolVO[]> => request({ url: '/mkt/tool/list', method: 'get' });
+export const listAdminTools = (): AxiosPromise<ToolVO[]> => request({ url: '/mkt/admin/tools', method: 'get' });
+export const saveAdminTool = (data: Partial<ToolVO>): AxiosPromise<ToolVO> =>
+  request({ url: '/mkt/admin/tools', method: 'post', data });
 export const pageToolRecords = (query: PageQuery): AxiosPromise<PageResult<GenAssetVO>> =>
   request({ url: '/mkt/tool/records', method: 'get', params: query });
 export const generateToolAsset = (data: { toolKey: string; modelKey?: string; prompt: string }): AxiosPromise<GenAssetVO> =>

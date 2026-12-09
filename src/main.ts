@@ -1,4 +1,5 @@
 import HighLight from '@highlightjs/vue-plugin';
+import Antd from 'ant-design-vue';
 import { ElDialog } from 'element-plus';
 import { createApp } from 'vue';
 import VxeUIPlugin, { VxeUI } from 'vxe-pc-ui';
@@ -15,6 +16,7 @@ import i18n from '@/lang/index';
 import ElementIcons from '@/plugins/svgicon';
 import App from './App.vue';
 import directive from './directive';
+import { installGlobalErrorInterceptor } from './plugins/error-handler';
 import plugins from './plugins/index';
 import './permission';
 import router from './router';
@@ -29,6 +31,7 @@ ElDialog.props.closeOnClickModal.default = false;
 const app = createApp(App);
 
 app.use(HighLight);
+app.use(Antd);
 app.use(ElementIcons);
 app.use(store);
 app.use(router);
@@ -37,5 +40,6 @@ app.use(VxeUIPlugin);
 app.use(VxeTablePlugin);
 app.use(plugins);
 directive(app);
+installGlobalErrorInterceptor(app, router);
 
 app.mount('#app');

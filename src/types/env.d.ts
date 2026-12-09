@@ -10,6 +10,10 @@ declare module 'virtual:*' {}
 // 环境变量
 interface ImportMetaEnv {
   VITE_APP_TITLE: string;
+  VITE_APP_LOGO_TITLE?: string;
+  VITE_APP_LOGO_MARK?: string;
+  VITE_APP_SUBTITLE?: string;
+  VITE_APP_COPYRIGHT?: string;
   VITE_APP_PORT: number;
   VITE_APP_BASE_API: string;
   VITE_APP_BASE_URL: string;

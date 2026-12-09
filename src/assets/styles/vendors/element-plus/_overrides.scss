@@ -47,13 +47,13 @@
   background: var(--el-bg-color);
 }
 
-// 暗色模式：行背景、hover、选中全部用不透明色，防止固定列透视
+// 暗色模式：纯炭黑灰行背景与暖琥珀选中态（移除原版蓝灰残留）
 html.dark .el-table {
   --el-table-tr-bg-color: var(--app-surface-bg);
   --el-table-bg-color: var(--app-surface-bg);
-  --el-table-row-hover-bg-color: #2a3a55;
-  --el-table-current-row-bg-color: #1e3a6e;
-  --el-color-primary-light-9: #1e3a6e;
+  --el-table-row-hover-bg-color: #1d1d1d;
+  --el-table-current-row-bg-color: rgba(245, 158, 11, 0.12);
+  --el-color-primary-light-9: rgba(245, 158, 11, 0.12);
   background: var(--app-surface-bg);
 }
 

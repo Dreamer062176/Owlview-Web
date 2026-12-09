@@ -37,16 +37,43 @@ export interface RenderJobVO {
 
 export type CanvasNodeType = 'product' | 'image_gen' | 'video_gen' | 'asset';
 
+export interface CanvasNodeData {
+  label: string;
+  prompt?: string;
+  imageUrl?: string;
+  productId?: number;
+}
+
 export interface CanvasNode {
   id: string;
   type: CanvasNodeType;
-  label: string;
+  position?: { x: number; y: number };
+  data?: CanvasNodeData;
+  label?: string;
   prompt?: string;
+  imageUrl?: string;
+}
+
+export interface CanvasEdge {
+  id?: string;
+  source: string;
+  target: string;
+  animated?: boolean;
+}
+
+export interface CanvasTaskVO {
+  id: number;
+  bizId: string;
+  modelKey: string;
+  status: string;
+  outputUrl?: string;
+  error?: string;
+  createTime: string;
 }
 
 export interface CanvasGraph {
   nodes: CanvasNode[];
-  edges: Array<{ source: string; target: string }>;
+  edges: CanvasEdge[];
 }
 
 export interface CanvasVO {
@@ -93,6 +120,14 @@ export const createCanvas = (title: string, graphJson: string): AxiosPromise<Can
   request({ url: '/mkt/canvas', method: 'post', data: { title, graphJson } });
 export const saveCanvasGraph = (id: number, title: string, graphJson: string): AxiosPromise<CanvasVO> =>
   request({ url: `/mkt/canvas/${id}`, method: 'put', data: { title, graphJson } });
+export const listCanvasTasks = (id: number): AxiosPromise<CanvasTaskVO[]> =>
+  request({ url: `/mkt/canvas/${id}/tasks`, method: 'get' });
+export const runCanvasNode = (
+  id: number,
+  nodeId: string,
+  data: { nodeType: CanvasNodeType; modelKey?: string; prompt: string; imageUrl?: string }
+): AxiosPromise<CanvasTaskVO> =>
+  request({ url: `/mkt/canvas/${id}/nodes/${nodeId}/run`, method: 'post', data });
 
 // 日历与数据看板
 export const listCalendarPublishJobs = (): AxiosPromise<PublishJobVO[]> =>

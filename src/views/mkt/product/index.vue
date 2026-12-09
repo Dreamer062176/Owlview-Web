@@ -1,127 +1,118 @@
 <template>
-  <div class="p-4 space-y-4">
-    <el-card shadow="never">
-      <el-tabs v-model="activeTab">
-        <el-tab-pane label="本地商品" name="local">
+  <div class="p-4">
+    <a-card :bordered="false">
+      <a-tabs v-model:active-key="activeTab">
+        <a-tab-pane key="local" tab="本地商品">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <el-input
-                v-model="query.keyword"
+            <a-space wrap>
+              <a-input-search
+                v-model:value="query.keyword"
                 placeholder="搜索商品标题"
-                clearable
-                class="w-56"
-                @keyup.enter="handleSearch"
+                allow-clear
+                class="w-60"
+                @search="handleSearch"
               />
-              <el-select v-model="query.productType" placeholder="全部类型" clearable class="w-32" @change="handleSearch">
-                <el-option label="实物商品" value="goods" />
-                <el-option label="团购套餐" value="group_deal" />
-              </el-select>
-              <el-button :loading="loading" @click="handleSearch">查询</el-button>
-            </div>
-            <el-button type="primary" @click="openCreate">新建商品</el-button>
+              <a-select
+                v-model:value="query.productType"
+                placeholder="全部类型"
+                allow-clear
+                class="w-36"
+                @change="handleSearch"
+              >
+                <a-select-option value="goods">实物商品</a-select-option>
+                <a-select-option value="group_deal">团购套餐</a-select-option>
+              </a-select>
+              <a-button :loading="loading" @click="handleSearch">查询</a-button>
+            </a-space>
+            <a-button type="primary" @click="openCreate">+ 新建商品</a-button>
           </div>
 
-          <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon class="mb-3">
-            <template #default>
-              <el-button link type="primary" @click="loadProducts">重试</el-button>
+          <a-alert v-if="errorMessage" :message="errorMessage" type="error" show-icon class="mb-3">
+            <template #action>
+              <a-button size="small" type="link" @click="loadProducts">重试</a-button>
             </template>
-          </el-alert>
+          </a-alert>
 
-          <el-table v-loading="loading" :data="rows" border>
-            <el-table-column label="商品" min-width="260">
-              <template #default="{ row }">
+          <a-table
+            :columns="localColumns"
+            :data-source="rows"
+            :loading="loading"
+            :pagination="paginationConfig"
+            row-key="id"
+            @change="handleTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'product'">
                 <div class="flex items-center gap-3">
-                  <el-image
-                    v-if="row.coverUrl"
-                    :src="row.coverUrl"
-                    fit="cover"
-                    class="h-12 w-12 shrink-0 rounded border"
+                  <a-image
+                    v-if="record.coverUrl"
+                    :src="record.coverUrl"
+                    :width="46"
+                    :height="46"
+                    class="rounded object-cover"
                   />
                   <div class="min-w-0">
-                    <div class="truncate font-medium">{{ row.title }}</div>
-                    <div class="text-xs text-gray-500">
-                      {{ row.productType === 'group_deal' ? '团购套餐' : '实物商品' }}
-                      <span v-if="row.price !== undefined" class="ml-2 text-orange-600">
-                        ¥{{ (row.price / 100).toFixed(2) }}
+                    <div class="truncate font-medium">{{ record.title }}</div>
+                    <div class="text-xs opacity-65">
+                      {{ record.productType === 'group_deal' ? '团购套餐' : '实物商品' }}
+                      <span v-if="record.price !== undefined" class="ml-2 font-medium text-orange-500">
+                        ¥{{ (record.price / 100).toFixed(2) }}
                       </span>
                     </div>
                   </div>
                 </div>
               </template>
-            </el-table-column>
 
-            <el-table-column label="平台挂车 ID" min-width="220">
-              <template #default="{ row }">
-                <div v-if="row.links.length > 0" class="flex flex-wrap gap-1">
-                  <el-tag
-                    v-for="link in row.links"
+              <template v-else-if="column.key === 'links'">
+                <a-space v-if="record.links?.length > 0" wrap :size="4">
+                  <a-tag
+                    v-for="link in record.links"
                     :key="link.platform"
-                    :type="link.itemId ? 'success' : 'warning'"
-                    size="small"
+                    :color="link.itemId ? 'success' : 'warning'"
                   >
-                    {{ platformNameMap[link.platform] ?? link.platform }}:
-                    {{ link.itemId || '未填 item_id' }}
-                  </el-tag>
-                </div>
-                <span v-else class="text-xs text-gray-400">未配置平台链接</span>
+                    {{ platformNameMap[link.platform] ?? link.platform }}: {{ link.itemId || '未填 item_id' }}
+                  </a-tag>
+                </a-space>
+                <span v-else class="text-xs opacity-45">未配置平台链接</span>
               </template>
-            </el-table-column>
 
-            <el-table-column prop="updateTime" label="更新时间" width="170" />
-
-            <el-table-column label="操作" width="240" fixed="right">
-              <template #default="{ row }">
-                <el-button link type="primary" @click="goAiVideo(row)">去生成 AI 成片</el-button>
-                <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-                <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+              <template v-else-if="column.key === 'actions'">
+                <a-space>
+                  <a-button type="link" size="small" @click="goAiVideo(record)">去生成 AI 成片</a-button>
+                  <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+                  <a-popconfirm :title="`确认删除商品「${record.title}」吗？`" @confirm="handleDelete(record)">
+                    <a-button type="link" size="small" danger>删除</a-button>
+                  </a-popconfirm>
+                </a-space>
               </template>
-            </el-table-column>
-
-            <template #empty>
-              <el-empty description="暂无商品，请先新建商品并填写平台 item_id（后续可同步小店货盘）" />
             </template>
-          </el-table>
+          </a-table>
+        </a-tab-pane>
 
-          <div class="mt-4 flex justify-end">
-            <el-pagination
-              v-model:current-page="query.pageNum"
-              v-model:page-size="query.pageSize"
-              :total="total"
-              layout="total, prev, pager, next"
-              @current-change="loadProducts"
-            />
-          </div>
-        </el-tab-pane>
-
-        <el-tab-pane label="平台货盘" name="shop">
+        <a-tab-pane key="shop" tab="平台货盘">
           <div class="mb-3 flex items-center justify-between">
-            <span class="text-xs text-gray-500">官方账号同步后的小店/橱窗货盘，可一键配对到本地商品作为挂车主键</span>
-            <el-button size="small" @click="loadShopItems">刷新货盘</el-button>
+            <a-typography-text type="secondary" class="text-xs">
+              官方账号同步后的小店/橱窗货盘，可一键配对到本地商品作为挂车主键
+            </a-typography-text>
+            <a-button size="small" @click="loadShopItems">刷新货盘</a-button>
           </div>
-          <el-table :data="shopItems" border size="small">
-            <el-table-column prop="platform" label="平台" width="110" />
-            <el-table-column prop="itemId" label="平台 item_id" width="170" />
-            <el-table-column prop="title" label="货盘标题" min-width="200" />
-            <el-table-column prop="syncedAt" label="同步时间" width="170" />
-            <el-table-column label="配对本地商品" width="220">
-              <template #default="{ row }">
-                <el-select
+          <a-table :columns="shopColumns" :data-source="shopItems" row-key="id" size="small" :pagination="false">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'pair'">
+                <a-select
                   placeholder="选本地商品自动绑定"
                   size="small"
-                  class="w-44"
-                  @change="handlePairShopItem(row.id, Number($event))"
+                  class="w-48"
+                  @change="(val: unknown) => handlePairShopItem(record.id, Number(val))"
                 >
-                  <el-option v-for="p in rows" :key="p.id" :label="p.title" :value="p.id" />
-                </el-select>
+                  <a-select-option v-for="p in rows" :key="p.id" :value="p.id">{{ p.title }}</a-select-option>
+                </a-select>
               </template>
-            </el-table-column>
-            <template #empty>
-              <el-empty description="暂无已同步货盘，请先在「平台绑定」授权官方账号并点击同步货盘" />
             </template>
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+          </a-table>
+        </a-tab-pane>
+      </a-tabs>
+    </a-card>
 
     <ProductDrawer
       v-model:visible="drawerVisible"
@@ -133,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { message } from 'ant-design-vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
@@ -141,6 +132,21 @@ import { deleteProduct, listProducts } from '@/api/mkt/product';
 import { listSyncedShopItems, pairShopItemToProduct, type ShopItemVO } from '@/api/mkt/publish';
 import type { PlatformTypeVO, ProductVO } from '@/api/mkt/types';
 import ProductDrawer from './ProductDrawer.vue';
+
+const localColumns = [
+  { title: '商品', key: 'product', width: 280 },
+  { title: '平台挂车 ID', key: 'links' },
+  { title: '更新时间', dataIndex: 'updateTime', width: 170 },
+  { title: '操作', key: 'actions', width: 230, fixed: 'right' as const }
+];
+
+const shopColumns = [
+  { title: '平台', dataIndex: 'platform', width: 110 },
+  { title: '平台 item_id', dataIndex: 'itemId', width: 170 },
+  { title: '货盘标题', dataIndex: 'title' },
+  { title: '同步时间', dataIndex: 'syncedAt', width: 170 },
+  { title: '配对本地商品', key: 'pair', width: 220 }
+];
 
 const router = useRouter();
 const activeTab = ref<'local' | 'shop'>('local');
@@ -157,8 +163,15 @@ const query = reactive({
   pageNum: 1,
   pageSize: 20,
   keyword: '',
-  productType: ''
+  productType: undefined as string | undefined
 });
+
+const paginationConfig = computed(() => ({
+  current: query.pageNum,
+  pageSize: query.pageSize,
+  total: total.value,
+  showTotal: (t: number) => `共 ${t} 条`
+}));
 
 const platformNameMap = computed<Record<string, string>>(() => {
   const map: Record<string, string> = {};
@@ -197,6 +210,12 @@ const handleSearch = () => {
   void loadProducts();
 };
 
+const handleTableChange = (pag: { current?: number; pageSize?: number }) => {
+  query.pageNum = pag.current ?? 1;
+  query.pageSize = pag.pageSize ?? 20;
+  void loadProducts();
+};
+
 const openCreate = () => {
   editingRow.value = null;
   drawerVisible.value = true;
@@ -208,17 +227,13 @@ const openEdit = (row: ProductVO) => {
 };
 
 const handleDelete = async (row: ProductVO) => {
-  await ElMessageBox.confirm(`确认删除商品「${row.title}」吗？`, '删除确认', { type: 'warning' });
   await deleteProduct(row.id);
-  ElMessage.success('删除成功');
+  message.success('删除成功');
   await loadProducts();
 };
 
 const goAiVideo = (row: ProductVO) => {
-  void router.push({
-    path: '/mkt/ai-video',
-    query: { productId: String(row.id) }
-  });
+  void router.push({ path: '/mkt/ai-video', query: { productId: String(row.id) } });
 };
 
 const loadShopItems = async () => {
@@ -229,7 +244,7 @@ const loadShopItems = async () => {
 const handlePairShopItem = async (shopItemId: number, productId: number) => {
   if (!productId) return;
   await pairShopItemToProduct(shopItemId, productId);
-  ElMessage.success('货盘 item_id 已配对到本地商品');
+  message.success('货盘 item_id 已配对到本地商品');
   await loadProducts();
 };
 

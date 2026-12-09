@@ -1,86 +1,74 @@
 <template>
-  <div class="p-4 space-y-4">
-    <el-card shadow="never">
-      <el-tabs v-model="activeView">
-        <el-tab-pane label="发布列表" name="list">
+  <div class="p-4">
+    <a-card :bordered="false">
+      <a-tabs v-model:active-key="activeView">
+        <a-tab-pane key="list" tab="发布列表">
           <div class="mb-4 flex items-center justify-between">
-            <el-button :loading="loading" @click="loadList">刷新</el-button>
-            <el-button type="primary" @click="quickVisible = true">直发并挂小黄车</el-button>
+            <a-button :loading="loading" @click="loadList">刷新</a-button>
+            <a-button type="primary" @click="quickVisible = true">直发并挂小黄车</a-button>
           </div>
 
-          <el-table v-loading="loading" :data="rows" border>
-            <el-table-column prop="id" label="任务 ID" width="120" />
-            <el-table-column prop="platform" label="投放平台" width="120" />
-            <el-table-column prop="status" label="发布状态" width="140">
-              <template #default="{ row }">
-                <el-tag :type="statusTagType[row.status] ?? 'info'" size="small">{{ row.status }}</el-tag>
+          <a-table
+            :columns="columns"
+            :data-source="rows"
+            :loading="loading"
+            :pagination="paginationConfig"
+            row-key="id"
+            @change="handleTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'status'">
+                <a-tag :color="statusColor[record.status] ?? 'default'">{{ record.status }}</a-tag>
               </template>
-            </el-table-column>
-            <el-table-column prop="cartStatus" label="挂车状态" width="120">
-              <template #default="{ row }">
-                <el-tag :type="row.cartStatus === 'attached' ? 'success' : 'warning'" size="small">
-                  {{ row.cartStatus }}
-                </el-tag>
+              <template v-else-if="column.key === 'cartStatus'">
+                <a-tag :color="record.cartStatus === 'attached' ? 'success' : 'warning'">
+                  {{ record.cartStatus }}
+                </a-tag>
               </template>
-            </el-table-column>
-            <el-table-column prop="error" label="状态说明" min-width="180" show-overflow-tooltip />
-            <el-table-column prop="createTime" label="创建时间" width="170" />
-            <el-table-column label="操作" width="240" fixed="right">
-              <template #default="{ row }">
-                <el-button link type="primary" @click="router.push(`/mkt/publish/${row.id}`)">详情</el-button>
-                <el-button link type="primary" @click="handleExport(row.id)">导出清单</el-button>
-                <el-button
-                  v-if="row.status !== 'published'"
-                  link
-                  type="success"
-                  @click="handleMarkDone(row.id)"
-                >
-                  标记已发
-                </el-button>
+              <template v-else-if="column.key === 'actions'">
+                <a-space>
+                  <a-button type="link" size="small" @click="router.push(`/mkt/publish/${record.id}`)">详情</a-button>
+                  <a-button type="link" size="small" @click="handleCopyCartId(record)">复制待挂ID</a-button>
+                  <a-button type="link" size="small" @click="handleExport(record.id)">导出清单</a-button>
+                  <a-button
+                    v-if="record.status !== 'published'"
+                    type="link"
+                    size="small"
+                    @click="handleMarkDone(record.id)"
+                  >
+                    标记已发
+                  </a-button>
+                </a-space>
               </template>
-            </el-table-column>
-            <template #empty>
-              <el-empty description="暂无发布任务，请先在 AI 成片中生成视频或点击右上角直发并挂小黄车" />
             </template>
-          </el-table>
+          </a-table>
+        </a-tab-pane>
 
-          <div class="mt-4 flex justify-end">
-            <el-pagination
-              v-model:current-page="query.pageNum"
-              v-model:page-size="query.pageSize"
-              :total="total"
-              layout="total, prev, pager, next"
-              @current-change="loadList"
-            />
-          </div>
-        </el-tab-pane>
-
-        <el-tab-pane label="日历排期" name="calendar">
-          <el-calendar>
-            <template #date-cell="{ data }">
-              <div class="text-xs">
-                <div class="font-medium">{{ data.day.slice(8) }}</div>
+        <a-tab-pane key="calendar" tab="日历排期">
+          <a-calendar @select="quickVisible = true">
+            <template #dateCellRender="{ current }">
+              <div class="space-y-1 text-xs">
                 <div
-                  v-for="item in calendarMap[data.day] ?? []"
+                  v-for="item in calendarMap[current.format('YYYY-MM-DD')] ?? []"
                   :key="item.id"
-                  class="mt-1 truncate rounded bg-blue-50 px-1 text-blue-700"
+                  class="truncate rounded bg-blue-500/15 px-1.5 py-0.5 text-blue-600"
                   @click.stop="router.push(`/mkt/publish/${item.id}`)"
                 >
                   {{ item.platform }} #{{ item.id }}
                 </div>
               </div>
             </template>
-          </el-calendar>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+          </a-calendar>
+        </a-tab-pane>
+      </a-tabs>
+    </a-card>
 
     <QuickPublishDrawer v-model:visible="quickVisible" @submitted="loadList" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
+import { message } from 'ant-design-vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { listCalendarPublishJobs } from '@/api/mkt/m3';
@@ -92,16 +80,26 @@ import {
 } from '@/api/mkt/publish';
 import QuickPublishDrawer from './QuickPublishDrawer.vue';
 
-const statusTagType: Record<string, 'info' | 'warning' | 'success' | 'danger'> = {
-  draft: 'info',
-  ready: 'info',
+const columns = [
+  { title: '任务 ID', dataIndex: 'id', width: 120 },
+  { title: '投放平台', dataIndex: 'platform', width: 120 },
+  { title: '发布状态', key: 'status', width: 130 },
+  { title: '挂车状态', key: 'cartStatus', width: 120 },
+  { title: '状态说明', dataIndex: 'error', ellipsis: true },
+  { title: '创建时间', dataIndex: 'createTime', width: 170 },
+  { title: '操作', key: 'actions', width: 280, fixed: 'right' as const }
+];
+
+const statusColor: Record<string, string> = {
+  draft: 'default',
+  ready: 'processing',
   scheduled: 'warning',
-  submitting: 'warning',
+  submitting: 'processing',
   pending_review: 'warning',
   pending_api: 'warning',
   exported: 'success',
   published: 'success',
-  failed: 'danger'
+  failed: 'error'
 };
 
 const router = useRouter();
@@ -112,6 +110,13 @@ const rows = ref<PublishJobVO[]>([]);
 const calendarJobs = ref<PublishJobVO[]>([]);
 const total = ref(0);
 const query = reactive({ pageNum: 1, pageSize: 20 });
+
+const paginationConfig = computed(() => ({
+  current: query.pageNum,
+  pageSize: query.pageSize,
+  total: total.value,
+  showTotal: (t: number) => `共 ${t} 条`
+}));
 
 const calendarMap = computed<Record<string, PublishJobVO[]>>(() => {
   const map: Record<string, PublishJobVO[]> = {};
@@ -139,6 +144,27 @@ const loadList = async () => {
   }
 };
 
+const handleTableChange = (pag: { current?: number; pageSize?: number }) => {
+  query.pageNum = pag.current ?? 1;
+  query.pageSize = pag.pageSize ?? 20;
+  void loadList();
+};
+
+const handleCopyCartId = async (row: PublishJobVO) => {
+  try {
+    const parsed = JSON.parse(row.cartJson || '{}') as { cartItemIds?: string[] };
+    const text = (parsed.cartItemIds ?? []).join(',');
+    if (!text) {
+      message.info('该发布任务未填写待挂商品 item_id');
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    message.success(`已复制待挂 item_id：${text}`);
+  } catch {
+    message.warning('解析待挂商品 ID 失败');
+  }
+};
+
 const handleExport = async (id: number) => {
   const res = await exportPublishJob(id);
   const blob = new Blob([JSON.stringify(res.data ?? {}, null, 2)], { type: 'application/json' });
@@ -148,13 +174,13 @@ const handleExport = async (id: number) => {
   link.download = `publish-manifest-${id}.json`;
   link.click();
   URL.revokeObjectURL(url);
-  ElMessage.success('导出成功');
+  message.success('导出成功');
   await loadList();
 };
 
 const handleMarkDone = async (id: number) => {
   await markPublishJobDone(id);
-  ElMessage.success('已标记为已发布');
+  message.success('已标记为已发布');
   await loadList();
 };
 

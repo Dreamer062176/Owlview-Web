@@ -16,18 +16,42 @@
       <el-col :xs="24" :lg="7">
         <el-card shadow="never">
           <template #header>
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="font-medium">素材与事实卡</span>
-              <el-button type="primary" link :loading="savingFacts" @click="handleSaveFacts">保存事实卡</el-button>
+              <div class="flex items-center gap-2">
+                <el-radio-group v-model="factsMode" size="small" @change="onFactsModeChange">
+                  <el-radio-button value="form">表单</el-radio-button>
+                  <el-radio-button value="json">JSON</el-radio-button>
+                </el-radio-group>
+                <el-button type="primary" link :loading="savingFacts" @click="handleSaveFacts">保存</el-button>
+              </div>
             </div>
           </template>
           <el-image
             v-if="detail?.project.coverUrl"
             :src="detail.project.coverUrl"
             fit="cover"
-            class="mb-3 h-40 w-full rounded border"
+            class="mb-3 h-36 w-full rounded border"
           />
+          <el-form v-if="factsMode === 'form'" label-position="top" size="small" class="space-y-1">
+            <el-form-item label="商品名称">
+              <el-input v-model="factsForm.name" placeholder="商品核心名称" />
+            </el-form-item>
+            <el-form-item label="适用人群 / 场景">
+              <el-input v-model="factsForm.audience" placeholder="如：通勤防晒女性 / 户外出行" />
+            </el-form-item>
+            <el-form-item label="核心卖点（每行一条）">
+              <el-input v-model="factsForm.sellingPointsText" type="textarea" :rows="4" placeholder="每行填写一条带货卖点" />
+            </el-form-item>
+            <el-form-item label="行动号召 (CTA)">
+              <el-input v-model="factsForm.cta" placeholder="如：点击左下角小黄车立享优惠" />
+            </el-form-item>
+            <el-form-item label="违禁 / 避坑词（每行一条）">
+              <el-input v-model="factsForm.prohibitedText" type="textarea" :rows="2" placeholder="严禁出现的夸大词" />
+            </el-form-item>
+          </el-form>
           <el-input
+            v-else
             v-model="factsText"
             type="textarea"
             :rows="12"
@@ -64,6 +88,36 @@
               </div>
               <el-input v-model="script.voice" type="textarea" :rows="3" placeholder="旁白内容" class="mb-2" />
               <el-input v-model="script.promptEdit" type="textarea" :rows="2" placeholder="手改出片提示词（选填）" />
+
+              <!-- 出片任务进度与视频预览 -->
+              <div v-if="latestTaskForScript(script.id)" class="mt-3 rounded bg-slate-50 p-3">
+                <div class="mb-2 flex items-center justify-between text-xs">
+                  <span>
+                    出片任务 #{{ latestTaskForScript(script.id)?.id }}（{{ latestTaskForScript(script.id)?.modelKey }}）
+                  </span>
+                  <el-tag :type="stepTagType[latestTaskForScript(script.id)?.status ?? ''] ?? 'warning'" size="small">
+                    {{ latestTaskForScript(script.id)?.status }}
+                  </el-tag>
+                </div>
+                <div v-if="latestTaskForScript(script.id)?.error" class="mb-2 text-xs text-red-500">
+                  {{ latestTaskForScript(script.id)?.error }}
+                </div>
+                <div v-if="latestTaskForScript(script.id)?.outputUrl" class="space-y-2">
+                  <video
+                    :src="latestTaskForScript(script.id)?.outputUrl"
+                    controls
+                    class="max-h-64 w-full rounded border bg-black"
+                  />
+                  <div class="flex gap-2">
+                    <el-button size="small" type="primary" @click="goPublishWithVideo(latestTaskForScript(script.id)?.outputUrl, script.title)">
+                      带此成片直发挂车
+                    </el-button>
+                    <el-button size="small" @click="openUrl(latestTaskForScript(script.id)?.outputUrl)">
+                      新窗口下载/打开
+                    </el-button>
+                  </div>
+                </div>
+              </div>
             </el-card>
           </div>
           <el-empty v-else description="等待四环节生成脚本，完成后可在此手改旁白并提交出片" />
@@ -101,14 +155,15 @@
     <QuickPublishDrawer
       v-model:visible="publishDrawerVisible"
       :default-product-id="detail?.project.productId"
-      :default-title="detail?.project.title"
+      :default-title="publishTitle || detail?.project.title"
+      :default-video-url="publishVideoUrl"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   getAiStudioDetail,
@@ -117,6 +172,7 @@ import {
   retryAiStepRun,
   updateAiProjectFacts,
   updateAiScript,
+  type AiGenTaskVO,
   type AiModelVO,
   type AiScriptVO,
   type AiStudioDetailVO
@@ -144,32 +200,128 @@ const loading = ref(false);
 const savingFacts = ref(false);
 const renderingId = ref<number | null>(null);
 const detail = ref<AiStudioDetailVO | null>(null);
+const factsMode = ref<'form' | 'json'>('form');
 const factsText = ref('');
+const factsForm = reactive({
+  name: '',
+  category: '',
+  audience: '',
+  cta: '',
+  sellingPointsText: '',
+  prohibitedText: ''
+});
+
+const syncFormFromFactsText = (jsonStr: string) => {
+  try {
+    const obj = JSON.parse(jsonStr || '{}') as Record<string, unknown>;
+    factsForm.name = String(obj.name ?? detail.value?.project.title ?? '');
+    factsForm.category = String(obj.category ?? '');
+    factsForm.audience = String(obj.audience ?? '');
+    factsForm.cta = String(obj.cta ?? '');
+    const sp = Array.isArray(obj.selling_points)
+      ? obj.selling_points.map((item) => (typeof item === 'object' && item && 'text' in item ? String((item as { text: unknown }).text) : String(item)))
+      : [];
+    factsForm.sellingPointsText = sp.join('\n');
+    const proh = Array.isArray(obj.prohibited) ? obj.prohibited.map(String) : [];
+    factsForm.prohibitedText = proh.join('\n');
+  } catch {
+    factsForm.name = detail.value?.project.title ?? '';
+  }
+};
+
+const buildFactsObjectFromForm = (): Record<string, unknown> => {
+  let base: Record<string, unknown> = {};
+  try {
+    base = JSON.parse(factsText.value || '{}') as Record<string, unknown>;
+  } catch {
+    base = {};
+  }
+  return {
+    ...base,
+    name: factsForm.name.trim(),
+    category: factsForm.category.trim(),
+    audience: factsForm.audience.trim(),
+    cta: factsForm.cta.trim(),
+    selling_points: factsForm.sellingPointsText
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((text) => ({ text })),
+    prohibited: factsForm.prohibitedText
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+  };
+};
+
+const onFactsModeChange = (mode: string | number | boolean | undefined) => {
+  if (mode === 'json') {
+    factsText.value = JSON.stringify(buildFactsObjectFromForm(), null, 2);
+  } else {
+    syncFormFromFactsText(factsText.value);
+  }
+};
 const videoModels = ref<AiModelVO[]>([]);
 const selectedVideoModel = ref('');
 const publishDrawerVisible = ref(false);
+const publishVideoUrl = ref('');
+const publishTitle = ref('');
+let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 const projectId = () => String(route.params.id ?? '');
 
-const loadDetail = async () => {
-  loading.value = true;
+const latestTaskForScript = (scriptId: number): AiGenTaskVO | undefined => {
+  return (detail.value?.genTasks ?? []).find((t) => String(t.bizId) === String(scriptId));
+};
+
+const hasActiveWork = () => {
+  const stepActive = (detail.value?.stepRuns ?? []).some((s) => s.status === 'pending' || s.status === 'running');
+  const taskActive = (detail.value?.genTasks ?? []).some((t) =>
+    ['pending', 'running', 'submitted', 'polling'].includes(t.status)
+  );
+  return stepActive || taskActive;
+};
+
+const syncPolling = () => {
+  if (hasActiveWork()) {
+    if (!pollTimer) {
+      pollTimer = setInterval(() => {
+        void loadDetail(true);
+      }, 4000);
+    }
+  } else if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+};
+
+const loadDetail = async (silent = false) => {
+  if (!silent) loading.value = true;
   try {
     const [detailRes, optRes] = await Promise.all([getAiStudioDetail(projectId()), getAiStudioOptions()]);
     detail.value = detailRes.data ?? null;
-    factsText.value = detail.value?.project.factsJson ?? '{}';
+    if (!silent) {
+      factsText.value = detail.value?.project.factsJson ?? '{}';
+      syncFormFromFactsText(factsText.value);
+    }
     videoModels.value = optRes.data?.videoModels ?? [];
     if (!selectedVideoModel.value && videoModels.value.length > 0) {
       selectedVideoModel.value = videoModels.value[0].modelKey;
     }
+    syncPolling();
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
 };
 
 const handleSaveFacts = async () => {
   savingFacts.value = true;
   try {
-    const parsed = JSON.parse(factsText.value || '{}') as Record<string, unknown>;
+    const parsed =
+      factsMode.value === 'form'
+        ? buildFactsObjectFromForm()
+        : (JSON.parse(factsText.value || '{}') as Record<string, unknown>);
+    factsText.value = JSON.stringify(parsed, null, 2);
     await updateAiProjectFacts(projectId(), parsed);
     ElMessage.success('事实卡已保存');
   } catch {
@@ -206,10 +358,29 @@ const handleRetry = async (stepRunId: number) => {
 };
 
 const goPublish = () => {
+  publishVideoUrl.value = (detail.value?.genTasks ?? []).find((t) => t.outputUrl)?.outputUrl ?? '';
+  publishTitle.value = detail.value?.project.title ?? '';
   publishDrawerVisible.value = true;
+};
+
+const goPublishWithVideo = (url?: string, title?: string) => {
+  publishVideoUrl.value = url ?? '';
+  publishTitle.value = title || detail.value?.project.title || '';
+  publishDrawerVisible.value = true;
+};
+
+const openUrl = (url?: string) => {
+  if (url) window.open(url, '_blank');
 };
 
 onMounted(() => {
   void loadDetail();
+});
+
+onBeforeUnmount(() => {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
 });
 </script>

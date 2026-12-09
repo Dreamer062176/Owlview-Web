@@ -1,67 +1,87 @@
 /* 浅色主题：仅声明 CSS 自定义属性，无具体选择器样式。 */
 
 :root {
-  // --- 侧栏与顶栏表格区域 ---
+  // --- 侧栏与顶栏表格区域（参照 OwlviewPro 黑白灰极简工作台，颜色只留给素材、积分与状态） ---
   --menuBg: #ffffff;
-  --menuColor: #1f2937;
-  --menuActiveText: #111827;
-  --menuHover: rgba(64, 158, 255, 0.12);
+  --menuColor: #434343;
+  --menuActiveText: #1677ff;
+  --menuHover: rgba(0, 0, 0, 0.04);
 
   --subMenuBg: #ffffff;
-  --subMenuActiveText: #111827;
-  --subMenuHover: rgba(64, 158, 255, 0.12);
-  --subMenuTitleHover: rgba(64, 158, 255, 0.08);
+  --subMenuActiveText: #1677ff;
+  --subMenuHover: rgba(0, 0, 0, 0.04);
+  --subMenuTitleHover: rgba(0, 0, 0, 0.03);
 
   --el-menu-base-level-padding: 12px;
   --el-menu-level-padding: 8px;
-  --el-menu-item-height: 50px;
+  --el-menu-item-height: 44px;
 
   --fixedHeaderBg: #ffffff;
-  --tableHeaderBg: #f8fafc;
-  --tableHeaderTextColor: #475569;
+  --tableHeaderBg: #fafafa;
+  --tableHeaderTextColor: #525252;
 
-  --brder-color: #e8e8e8;
+  --brder-color: #e5e5e5;
 
-  --tags-view-active-bg: var(--el-color-primary);
-  --tags-view-active-border-color: var(--el-color-primary);
+  --tags-view-active-bg: #171717;
+  --tags-view-active-border-color: #171717;
 
   // --- 应用壳：圆角、阴影、表面、导航、强调色与文案色 ---
-  --app-radius-sm: max(0px, calc(var(--app-radius-base) - 8px));
-  --app-radius-md: max(0px, calc(var(--app-radius-base) - 4px));
+  --app-radius-sm: max(0px, calc(var(--app-radius-base) - 4px));
+  --app-radius-md: max(0px, calc(var(--app-radius-base) - 2px));
   --app-radius-lg: var(--app-radius-base);
-  --app-radius-base: 14px;
+  --app-radius-base: 10px;
 
   --app-space-base: 12px;
 
-  --app-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --app-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
-  --app-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.1);
+  --app-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --app-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.06);
+  --app-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.1);
 
   --app-font-size-base: 14px;
 
   --app-surface-bg: #ffffff;
-  --app-surface-border: #e5e7eb;
+  --app-surface-border: #f0f0f0;
   --app-shell-bg: #f5f7fa;
-  --app-shell-spot-1: rgba(64, 158, 255, 0.08);
-  --app-shell-spot-2: rgba(64, 158, 255, 0.04);
-  --app-sidebar-border: #e5e7eb;
+  --app-shell-spot-1: transparent;
+  --app-shell-spot-2: transparent;
+  --app-sidebar-border: #e5e5e5;
   --app-navbar-bg: #ffffff;
-  --app-navbar-border: #e5e7eb;
-  --app-navbar-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --app-accent-soft: rgba(64, 158, 255, 0.08);
-  --app-accent-strong: #409eff;
-  --app-text-title: #1f2937;
-  --app-text-muted: #6b7280;
-  --app-overlay-mask: rgba(15, 23, 42, 0.22);
-  --app-elevated-soft-bg: #f8fafc;
-  --app-elevated-close-bg: rgba(148, 163, 184, 0.14);
-  --app-elevated-close-hover-bg: rgba(64, 158, 255, 0.14);
+  --app-navbar-border: #e5e5e5;
+  --app-navbar-shadow: none;
+  --app-accent-soft: rgba(22, 119, 255, 0.08);
+  --app-accent-strong: #1677ff;
+  --app-credit: #d97706;
+  --app-beam: #1677ff;
+  --canvas-bg: #f5f5f5;
+  --canvas-dot: rgba(0, 0, 0, 0.14);
+  --app-text-title: #141414;
+  --app-text-muted: #595959;
+  --app-overlay-mask: rgba(0, 0, 0, 0.28);
+  --app-elevated-soft-bg: #fafafa;
+  --app-elevated-close-bg: rgba(0, 0, 0, 0.06);
+  --app-elevated-close-hover-bg: rgba(0, 0, 0, 0.12);
 
-  // --- 与 Element Plus 主题变量的桥接（页面背景、默认圆角/阴影） ---
+  // --- 与 Element Plus 主题变量的桥接（与 Ant Design 5 拂晓蓝对齐） ---
+  --el-color-primary: #1677ff;
+  --el-color-primary-light-3: #69b1ff;
+  --el-color-primary-light-5: #91caff;
+  --el-color-primary-light-7: #bae0ff;
+  --el-color-primary-light-8: #e6f4ff;
+  --el-color-primary-light-9: #f0f7ff;
+  --el-color-primary-dark-2: #0958d9;
   --el-border-radius-base: var(--app-radius-md);
   --el-border-radius-small: var(--app-radius-sm);
   --el-border-radius-round: 999px;
   --el-box-shadow-light: var(--app-shadow-sm);
   --el-box-shadow: var(--app-shadow-md);
   --el-bg-color-page: var(--app-shell-bg);
+
+  // --- 侧栏菜单中性色（覆盖原版若依蓝色高亮） ---
+  --side-menu-text: #525252;
+  --side-menu-hover-bg: rgba(0, 0, 0, 0.045);
+  --side-menu-hover-text: #171717;
+  --side-menu-active-bg: rgba(0, 0, 0, 0.06);
+  --side-menu-active-text: #171717;
+  --side-menu-active-line: #171717;
+  --side-menu-active-border: rgba(0, 0, 0, 0.08);
 }

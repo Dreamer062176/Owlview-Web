@@ -2,12 +2,10 @@
   <div class="login">
     <div class="login-shell">
       <section class="login-brand">
-        <span class="brand-pill">Plus UI Workspace</span>
-        <h1 class="brand-title">企业级后台管理系统</h1>
+        <span class="brand-pill">{{ brandTitle }}</span>
+        <h1 class="brand-title">{{ brandSubtitle }}</h1>
         <p class="brand-desc">
-          真正面向企业级的应用框架 组件化 模块化 轻耦合 高扩展 针对企业痛点 业界一流技术栈
-          <br />
-          重写 RuoYi-Vue 所有功能 集成 Sa-Token、Mybatis-Plus、WarmFlow、SpringDoc、Hutool、OSS 定期同步。
+          聚焦「商品货盘 → AI 四环节成片 → 多平台直发与挂车」主闭环，支持精简画布编排、模板口播渲染与数据复盘。
         </p>
         <div class="brand-highlights">
           <span v-for="item in highlights" :key="item" class="highlight-chip">{{ item }}</span>
@@ -23,9 +21,9 @@
       <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form">
         <div class="title-box">
           <div>
-            <p class="eyebrow">Workspace Sign In</p>
+            <p class="eyebrow">{{ brandTitle }} · Sign In</p>
             <h3 class="title">{{ title }}</h3>
-            <p class="subtitle">使用当前账号体系登录到业务工作台。</p>
+            <p class="subtitle">登录进入营销创作与发布工作台。</p>
           </div>
           <lang-select />
         </div>
@@ -108,7 +106,7 @@
     </div>
 
     <div class="el-login-footer">
-      <span>Copyright © 2018-{{ currentYear }} 疯狂的狮子Li All Rights Reserved.</span>
+      <span>Copyright © {{ currentYear }} {{ brandCopyright }} All Rights Reserved.</span>
     </div>
   </div>
 </template>
@@ -122,21 +120,24 @@ import { LoginData } from '@/api/types';
 import { HttpStatus } from '@/enums/RespEnum';
 import { useUserStore } from '@/store/modules/user';
 
-const title = import.meta.env.VITE_APP_TITLE;
+const title = import.meta.env.VITE_APP_TITLE || 'Owlview 营销';
+const brandTitle = import.meta.env.VITE_APP_LOGO_TITLE || title;
+const brandSubtitle = import.meta.env.VITE_APP_SUBTITLE || 'AI 电商短视频创作与多平台发布平台';
+const brandCopyright = import.meta.env.VITE_APP_COPYRIGHT || brandTitle;
 const currentYear = new Date().getFullYear();
 const quickStats = [
-  { label: '细粒度权限管理', value: '动态权限控制' },
-  { label: '主流技术栈', value: '全栈技术集成' },
-  { label: 'UI样式', value: '卡片式' }
+  { label: '核心闭环', value: '选品 → 成片 → 发布' },
+  { label: '多端协同', value: 'Web + 移动 H5' },
+  { label: '安全护栏', value: '额度幂等 · 合规扫描' }
 ];
-const highlights = ['技术栈全面升级', '动态菜单', '多主题布局', '深浅色主题'];
+const highlights = ['AI 四环节成片', '精简画布编排', '多平台直发/挂车', '深浅色主题'];
 const userStore = useUserStore();
 const router = useRouter();
 const { t } = useI18n();
 
 const loginForm = ref<LoginData>({
-  username: 'admin',
-  password: 'admin123',
+  username: import.meta.env.DEV ? 'admin' : '',
+  password: import.meta.env.DEV ? 'admin123' : '',
   rememberMe: false,
   code: '',
   uuid: ''

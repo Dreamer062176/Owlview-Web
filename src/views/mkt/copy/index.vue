@@ -1,61 +1,108 @@
 <template>
-  <div class="p-4">
-    <el-row :gutter="16">
-      <el-col :xs="24" :lg="10">
-        <el-card shadow="never">
-          <template #header><span class="font-medium">平台四段文案与广告法合规扫描</span></template>
-          <el-form :model="form" label-width="85px">
-            <el-form-item label="投放平台">
-              <el-select v-model="form.platform" class="w-full">
-                <el-option v-for="p in platforms" :key="p.platformKey" :label="p.name" :value="p.platformKey" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="标题"><el-input v-model="form.title" placeholder="前3秒抓眼标题" /></el-form-item>
-            <el-form-item label="正文"><el-input v-model="form.body" type="textarea" :rows="4" /></el-form-item>
-            <el-form-item label="话题标签"><el-input v-model="form.hashtags" placeholder="#好物推荐 #夏季防晒" /></el-form-item>
-            <el-form-item label="口播稿"><el-input v-model="form.voiceover" type="textarea" :rows="3" /></el-form-item>
-            <el-form-item>
-              <el-button :loading="scanning" @click="handleScan">合规扫描</el-button>
-              <el-button type="primary" :loading="saving" @click="handleSave">保存到作品库</el-button>
-            </el-form-item>
-          </el-form>
+  <div class="flex h-[calc(100vh-88px)] flex-col gap-4 p-4 lg:flex-row">
+    <!-- 左栏：四段文案编辑器（固定 460px，全高吸底操作栏） -->
+    <a-card
+      :bordered="false"
+      title="平台四段文案与合规扫描"
+      class="flex w-full shrink-0 flex-col lg:w-[460px]"
+      :body-style="{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', padding: '16px' }"
+    >
+      <div class="flex-1 overflow-y-auto pr-1">
+        <a-form layout="vertical">
+          <a-row :gutter="12">
+            <a-col :span="14">
+              <a-form-item label="关联商品" class="!mb-3">
+                <a-select
+                  v-model:value="form.productId"
+                  allow-clear
+                  show-search
+                  option-filter-prop="label"
+                  placeholder="可选：按商品卖点生成"
+                >
+                  <a-select-option v-for="p in products" :key="p.id" :value="p.id" :label="p.title">
+                    {{ p.title }}
+                  </a-select-option>
+                </a-select>
+              </a-form-item>
+            </a-col>
+            <a-col :span="10">
+              <a-form-item label="投放平台" class="!mb-3">
+                <a-select v-model:value="form.platform">
+                  <a-select-option v-for="p in platforms" :key="p.platformKey" :value="p.platformKey">
+                    {{ p.name }}
+                  </a-select-option>
+                </a-select>
+              </a-form-item>
+            </a-col>
+          </a-row>
 
-          <el-alert v-if="hits.length > 0" type="error" show-icon :closable="false" title="命中合规风险词">
-            <template #default>
-              <div class="mt-1 flex flex-wrap gap-1">
-                <el-tag v-for="(h, i) in hits" :key="i" type="danger" size="small">
-                  {{ h.word }}（{{ h.reason }}）
-                </el-tag>
-              </div>
-            </template>
-          </el-alert>
-        </el-card>
-      </el-col>
+          <a-form-item label="卖点提示" class="!mb-3">
+            <a-input v-model:value="hint" placeholder="可选：补充促销机制/人群/场景，用于 AI 生成" />
+          </a-form-item>
+          <a-form-item label="标题" class="!mb-3">
+            <a-input v-model:value="form.title" placeholder="前3秒抓眼标题" />
+          </a-form-item>
+          <a-form-item label="正文" class="!mb-3">
+            <a-textarea v-model:value="form.body" :rows="4" />
+          </a-form-item>
+          <a-form-item label="话题标签" class="!mb-3">
+            <a-input v-model:value="form.hashtags" placeholder="#好物推荐 #夏季防晒" />
+          </a-form-item>
+          <a-form-item label="口播稿" class="!mb-2">
+            <a-textarea v-model:value="form.voiceover" :rows="3" />
+          </a-form-item>
+        </a-form>
 
-      <el-col :xs="24" :lg="14">
-        <el-card shadow="never">
-          <template #header>
-            <div class="flex items-center justify-between">
-              <span class="font-medium">已保存文案</span>
-              <el-button size="small" @click="loadCopies">刷新</el-button>
-            </div>
+        <a-alert v-if="hits.length > 0" type="error" show-icon message="命中合规风险词" class="mt-3">
+          <template #description>
+            <a-space wrap class="mt-1">
+              <a-tag v-for="(h, i) in hits" :key="i" color="error">
+                {{ h.word }}（{{ h.reason }}）
+              </a-tag>
+              <a-button size="small" danger @click="handleStripRiskWords">一键剔除风险词</a-button>
+            </a-space>
           </template>
-          <el-table :data="rows" border>
-            <el-table-column prop="platform" label="平台" width="100" />
-            <el-table-column prop="title" label="标题" min-width="180" />
-            <el-table-column prop="hashtags" label="标签" width="150" show-overflow-tooltip />
-            <el-table-column prop="createTime" label="创建时间" width="165" />
-          </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
+        </a-alert>
+      </div>
+
+      <div class="mt-4 border-t pt-3" style="border-color: var(--app-surface-border)">
+        <a-space wrap class="w-full justify-between">
+          <a-button type="primary" :loading="generating" @click="handleGenerate">AI 生成（5 点）</a-button>
+          <a-space>
+            <a-button :loading="scanning" @click="handleScan">合规扫描</a-button>
+            <a-button @click="handleCopyAll">复制</a-button>
+            <a-button type="dashed" :loading="saving" @click="handleSave">保存</a-button>
+          </a-space>
+        </a-space>
+      </div>
+    </a-card>
+
+    <!-- 右栏：已保存文案列表（全高） -->
+    <a-card
+      :bordered="false"
+      title="已保存文案（点击行可回填编辑）"
+      class="flex min-w-0 flex-1 flex-col"
+      :body-style="{ flex: 1, overflowY: 'auto', padding: '16px' }"
+    >
+      <template #extra>
+        <a-button size="small" @click="loadCopies">刷新</a-button>
+      </template>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        row-key="id"
+        :pagination="false"
+        :custom-row="customRow"
+      />
+    </a-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
+import { message } from 'ant-design-vue';
 import { onMounted, reactive, ref } from 'vue';
 import {
+  generateCopyByAi,
   pageCopies,
   saveCopyRecord,
   scanCopyText,
@@ -63,15 +110,27 @@ import {
   type CopyVO
 } from '@/api/mkt/m2';
 import { listEnabledPlatformTypes } from '@/api/mkt/platformType';
-import type { PlatformTypeVO } from '@/api/mkt/types';
+import { listProducts } from '@/api/mkt/product';
+import type { PlatformTypeVO, ProductVO } from '@/api/mkt/types';
+
+const columns = [
+  { title: '平台', dataIndex: 'platform', width: 100 },
+  { title: '标题', dataIndex: 'title', ellipsis: true },
+  { title: '标签', dataIndex: 'hashtags', width: 150, ellipsis: true },
+  { title: '创建时间', dataIndex: 'createTime', width: 165 }
+];
 
 const platforms = ref<PlatformTypeVO[]>([]);
+const products = ref<ProductVO[]>([]);
 const rows = ref<CopyVO[]>([]);
 const hits = ref<ComplianceHit[]>([]);
+const hint = ref('');
+const generating = ref(false);
 const scanning = ref(false);
 const saving = ref(false);
 
 const form = reactive({
+  productId: undefined as number | undefined,
   platform: 'douyin',
   title: '',
   body: '',
@@ -84,25 +143,86 @@ const loadCopies = async () => {
   rows.value = res.data?.rows ?? [];
 };
 
+const customRow = (record: CopyVO) => ({
+  style: { cursor: 'pointer' },
+  onClick: () => {
+    form.productId = record.productId;
+    form.platform = record.platform;
+    form.title = record.title;
+    form.body = record.body;
+    form.hashtags = record.hashtags;
+    form.voiceover = record.voiceover;
+  }
+});
+
+const handleGenerate = async () => {
+  if (!form.productId && !hint.value.trim()) {
+    message.warning('请先选择一个商品或填写卖点提示');
+    return;
+  }
+  generating.value = true;
+  try {
+    const res = await generateCopyByAi({
+      productId: form.productId,
+      platform: form.platform,
+      hint: hint.value.trim()
+    });
+    if (res.data) {
+      form.title = res.data.title || '';
+      form.body = res.data.body || '';
+      form.hashtags = res.data.hashtags || '';
+      form.voiceover = res.data.voiceover || '';
+      hits.value = res.data.flags ?? [];
+      message.success(`已由 ${res.data.modelKey} 生成四段文案`);
+    }
+  } finally {
+    generating.value = false;
+  }
+};
+
 const handleScan = async () => {
   scanning.value = true;
   try {
     const content = `${form.title}\n${form.body}\n${form.voiceover}`;
     const res = await scanCopyText(form.platform, content);
     hits.value = res.data ?? [];
-    if (hits.value.length === 0) {
-      ElMessage.success('未命中广告法极限词与功效禁词');
-    }
+    if (hits.value.length === 0) message.success('未命中广告法极限词与功效禁词');
   } finally {
     scanning.value = false;
   }
+};
+
+const handleCopyAll = async () => {
+  const parts = [
+    form.title ? `【标题】${form.title}` : '',
+    form.body ? `【正文】\n${form.body}` : '',
+    form.hashtags ? `【标签】${form.hashtags}` : '',
+    form.voiceover ? `【口播稿】\n${form.voiceover}` : ''
+  ].filter(Boolean);
+  if (parts.length === 0) {
+    message.warning('当前文案为空');
+    return;
+  }
+  await navigator.clipboard.writeText(parts.join('\n\n'));
+  message.success('已复制全套四段文案');
+};
+
+const handleStripRiskWords = async () => {
+  const words = hits.value.map((h) => h.word).filter(Boolean);
+  for (const w of words) {
+    form.title = form.title.replaceAll(w, '');
+    form.body = form.body.replaceAll(w, '');
+    form.voiceover = form.voiceover.replaceAll(w, '');
+  }
+  message.success(`已剔除 ${words.length} 处风险词`);
+  await handleScan();
 };
 
 const handleSave = async () => {
   saving.value = true;
   try {
     await saveCopyRecord({ ...form });
-    ElMessage.success('文案已保存至作品库');
+    message.success('文案已保存至作品库');
     await loadCopies();
   } finally {
     saving.value = false;
@@ -110,10 +230,13 @@ const handleSave = async () => {
 };
 
 onMounted(async () => {
-  const [pltRes] = await Promise.all([listEnabledPlatformTypes(), loadCopies()]);
+  const [pltRes, prodRes] = await Promise.all([
+    listEnabledPlatformTypes(),
+    listProducts({ pageNum: 1, pageSize: 50 }),
+    loadCopies()
+  ]);
   platforms.value = pltRes.data ?? [];
-  if (platforms.value.length > 0) {
-    form.platform = platforms.value[0].platformKey;
-  }
+  products.value = prodRes.data?.rows ?? [];
+  if (platforms.value.length > 0) form.platform = platforms.value[0].platformKey;
 });
 </script>

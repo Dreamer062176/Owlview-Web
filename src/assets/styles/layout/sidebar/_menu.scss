@@ -57,9 +57,8 @@
       &.is-active {
         background: var(--side-menu-active-bg) !important;
         color: var(--side-menu-active-text) !important;
-        box-shadow:
-          inset 3px 0 0 var(--side-menu-active-line),
-          inset 0 0 0 1px var(--side-menu-active-border);
+        font-weight: 500;
+        box-shadow: none !important;
       }
 
       &:not(.is-active):hover {
@@ -78,9 +77,8 @@
       &.is-active {
         background: var(--side-menu-active-bg) !important;
         color: var(--side-menu-active-text) !important;
-        box-shadow:
-          inset 3px 0 0 var(--side-menu-active-line),
-          inset 0 0 0 1px var(--side-menu-active-border);
+        font-weight: 500;
+        box-shadow: none !important;
       }
 
       &:not(.is-active):hover {
@@ -99,9 +97,8 @@
       &.is-active {
         background: var(--side-menu-active-bg) !important;
         color: var(--side-menu-active-text) !important;
-        box-shadow:
-          inset 3px 0 0 var(--side-menu-active-line),
-          inset 0 0 0 1px var(--side-menu-active-border);
+        font-weight: 500;
+        box-shadow: none !important;
       }
 
       &:not(.is-active):hover {

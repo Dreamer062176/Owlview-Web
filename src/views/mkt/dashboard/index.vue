@@ -1,66 +1,75 @@
 <template>
   <div class="p-4 space-y-4">
-    <el-row :gutter="16">
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="never">
-          <div class="text-xs text-gray-500">AI 成片项目</div>
-          <div class="mt-2 text-2xl font-semibold">{{ overview.aiProjectCount }}</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="never">
-          <div class="text-xs text-gray-500">模板成片任务</div>
-          <div class="mt-2 text-2xl font-semibold">{{ overview.renderJobCount }}</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="never">
-          <div class="text-xs text-gray-500">累计发布 / 已发</div>
-          <div class="mt-2 text-2xl font-semibold">{{ overview.totalPublishCount }} / {{ overview.publishedCount }}</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="never">
-          <div class="text-xs text-gray-500">挂车成功 / 实扣点数</div>
-          <div class="mt-2 text-2xl font-semibold">{{ overview.cartAttachedCount }} / {{ overview.totalConsumedPoints }}</div>
-        </el-card>
-      </el-col>
-    </el-row>
+    <a-row :gutter="[16, 16]">
+      <a-col :xs="24" :sm="12" :md="6">
+        <a-card :bordered="false">
+          <a-statistic title="AI 成片项目" :value="overview.aiProjectCount" :value-style="{ color: '#1677ff' }" />
+        </a-card>
+      </a-col>
+      <a-col :xs="24" :sm="12" :md="6">
+        <a-card :bordered="false">
+          <a-statistic title="模板成片任务" :value="overview.renderJobCount" :value-style="{ color: '#722ed1' }" />
+        </a-card>
+      </a-col>
+      <a-col :xs="24" :sm="12" :md="6">
+        <a-card :bordered="false">
+          <a-statistic title="累计发布 / 已发" :value="`${overview.totalPublishCount} / ${overview.publishedCount}`" :value-style="{ color: '#52c41a' }" />
+        </a-card>
+      </a-col>
+      <a-col :xs="24" :sm="12" :md="6">
+        <a-card :bordered="false">
+          <a-statistic title="挂车成功 / 实扣点数" :value="`${overview.cartAttachedCount} / ${overview.totalConsumedPoints}`" :value-style="{ color: '#fa8c16' }" />
+        </a-card>
+      </a-col>
+    </a-row>
 
-    <el-card shadow="never">
-      <template #header>
-        <div class="flex items-center justify-between">
-          <span class="font-medium">投放效果回流（播放 / 购物车点击 / GMV）</span>
-          <el-tag type="warning" size="small">{{ overview.insightsAvailable ? '已接通' : overview.insightsReason }}</el-tag>
-        </div>
+    <a-row :gutter="[16, 16]">
+      <a-col :xs="24" :lg="14">
+        <a-card :bordered="false" title="内容产能与发布转化分布">
+          <div ref="funnelChartRef" class="h-72 w-full" />
+        </a-card>
+      </a-col>
+      <a-col :xs="24" :lg="10">
+        <a-card :bordered="false" title="租户额度点占比（可用 vs 实扣）">
+          <div ref="quotaChartRef" class="h-72 w-full" />
+        </a-card>
+      </a-col>
+    </a-row>
+
+    <a-card :bordered="false" title="投放效果回流（播放 / 购物车点击 / GMV）">
+      <template #extra>
+        <a-tag :color="overview.insightsAvailable ? 'success' : 'warning'">
+          {{ overview.insightsAvailable ? '已接通' : overview.insightsReason }}
+        </a-tag>
       </template>
-      <el-row v-if="overview.insightsAvailable" :gutter="16">
-        <el-col :xs="24" :md="8">
-          <div class="text-xs text-gray-500">累计播放量</div>
-          <div class="mt-1 text-2xl font-semibold text-primary">{{ overview.totalPlays }}</div>
-        </el-col>
-        <el-col :xs="24" :md="8">
-          <div class="text-xs text-gray-500">累计小黄车点击</div>
-          <div class="mt-1 text-2xl font-semibold text-success">{{ overview.totalCartClicks }}</div>
-        </el-col>
-        <el-col :xs="24" :md="8">
-          <div class="text-xs text-gray-500">累计回流 GMV</div>
-          <div class="mt-1 text-2xl font-semibold text-orange-600">
-            ¥{{ (overview.totalGmvFen / 100).toFixed(2) }}
-          </div>
-        </el-col>
-      </el-row>
-      <el-empty
+      <a-row v-if="overview.insightsAvailable" :gutter="16">
+        <a-col :xs="24" :md="8">
+          <a-statistic title="累计播放量" :value="overview.totalPlays" />
+        </a-col>
+        <a-col :xs="24" :md="8">
+          <a-statistic title="累计小黄车点击" :value="overview.totalCartClicks" />
+        </a-col>
+        <a-col :xs="24" :md="8">
+          <a-statistic title="累计回流 GMV" :value="(overview.totalGmvFen / 100).toFixed(2)" prefix="¥" />
+        </a-col>
+      </a-row>
+      <a-empty
         v-else
         description="官方效果回流接口申请中（M4 接通后自动回流播放量、完播率、小黄车点击与 GMV 至商品和看板）"
       />
-    </el-card>
+    </a-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive } from 'vue';
+import * as echarts from 'echarts';
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { getDashboardOverview, type DashboardOverviewVO } from '@/api/mkt/m3';
+
+const funnelChartRef = ref<HTMLElement | null>(null);
+const quotaChartRef = ref<HTMLElement | null>(null);
+let funnelChart: echarts.ECharts | null = null;
+let quotaChart: echarts.ECharts | null = null;
 
 const overview = reactive<DashboardOverviewVO>({
   aiProjectCount: 0,
@@ -77,10 +86,67 @@ const overview = reactive<DashboardOverviewVO>({
   insightsReason: '官方效果回流接口申请中'
 });
 
+const renderCharts = () => {
+  if (funnelChartRef.value) {
+    funnelChart ??= echarts.init(funnelChartRef.value);
+    funnelChart.setOption({
+      tooltip: { trigger: 'axis' },
+      grid: { left: 40, right: 20, top: 24, bottom: 32 },
+      xAxis: { type: 'category', data: ['AI 成片', '模板渲染', '发布任务', '已发布', '挂车成功'] },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [
+        {
+          type: 'bar',
+          barWidth: 32,
+          itemStyle: { borderRadius: [6, 6, 0, 0], color: '#1677ff' },
+          data: [
+            overview.aiProjectCount,
+            overview.renderJobCount,
+            overview.totalPublishCount,
+            overview.publishedCount,
+            overview.cartAttachedCount
+          ]
+        }
+      ]
+    });
+  }
+
+  if (quotaChartRef.value) {
+    quotaChart ??= echarts.init(quotaChartRef.value);
+    quotaChart.setOption({
+      tooltip: { trigger: 'item' },
+      legend: { bottom: 0 },
+      series: [
+        {
+          type: 'pie',
+          radius: ['46%', '68%'],
+          center: ['50%', '44%'],
+          label: { show: false },
+          data: [
+            { value: overview.availablePoints, name: '可用额度点', itemStyle: { color: '#1677ff' } },
+            { value: overview.totalConsumedPoints, name: '累计实扣点', itemStyle: { color: '#fa8c16' } }
+          ]
+        }
+      ]
+    });
+  }
+};
+
+const handleResize = () => {
+  funnelChart?.resize();
+  quotaChart?.resize();
+};
+
 onMounted(async () => {
   const res = await getDashboardOverview().catch(() => null);
-  if (res?.data) {
-    Object.assign(overview, res.data);
-  }
+  if (res?.data) Object.assign(overview, res.data);
+  renderCharts();
+  window.addEventListener('resize', handleResize);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize);
+  funnelChart?.dispose();
+  quotaChart?.dispose();
 });
 </script>

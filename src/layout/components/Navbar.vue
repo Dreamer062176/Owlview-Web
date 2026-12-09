@@ -47,24 +47,30 @@
             </el-popover>
           </div>
         </el-tooltip>
-        <el-tooltip content="Github" effect="dark" placement="bottom">
-          <ruo-yi-git id="ruoyi-git" class="right-menu-item hover-effect" />
+        <!-- Owlview 营销可用额度点胶囊（参照 Pro 积分徽章） -->
+        <el-tooltip content="点击前往额度与充值" effect="dark" placement="bottom">
+          <div
+            class="mr-1 flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+            style="border-color: rgba(217, 119, 6, 0.35); background: rgba(245, 158, 11, 0.1); color: var(--app-credit, #d97706)"
+            @click="router.push('/mkt-settings/pay')"
+          >
+            <span>✦</span>
+            <span>{{ quotaPoints }} 点</span>
+          </div>
         </el-tooltip>
 
-        <el-tooltip :content="$t('navbar.document')" effect="dark" placement="bottom">
-          <ruo-yi-doc id="ruoyi-doc" class="right-menu-item hover-effect" />
+        <!-- 一键明暗主题切换（参照 OwlviewPro） -->
+        <el-tooltip :content="settingsStore.dark ? '切换浅色模式' : '切换暗夜模式'" effect="dark" placement="bottom">
+          <div class="right-menu-item hover-effect flex items-center justify-center" @click="toggleColorScheme">
+            <el-icon :size="18">
+              <Sunny v-if="settingsStore.dark" />
+              <Moon v-else />
+            </el-icon>
+          </div>
         </el-tooltip>
 
         <el-tooltip :content="$t('navbar.full')" effect="dark" placement="bottom">
           <screenfull id="screenfull" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.language')" effect="dark" placement="bottom">
-          <lang-select id="lang-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.layoutSize')" effect="dark" placement="bottom">
-          <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
       <div class="avatar-container">
@@ -73,7 +79,7 @@
             <img :src="userStore.avatar" class="user-avatar" />
             <div class="avatar-meta">
               <span class="avatar-name">{{ displayName }}</span>
-              <span class="avatar-role">Workspace</span>
+              <span class="avatar-role">{{ displayRole }}</span>
             </div>
             <el-icon class="avatar-arrow"><caret-bottom /></el-icon>
           </div>
@@ -98,7 +104,8 @@
 
 <script setup lang="ts">
 import type { ElMessageBoxOptions } from 'element-plus';
-import { CaretBottom } from '@element-plus/icons-vue';
+import { CaretBottom, Moon, Sunny } from '@element-plus/icons-vue';
+import { getQuotaSummary } from '@/api/mkt/quota';
 import appLogo from '@/assets/logo/logo.png';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
 import tab from '@/plugins/tab';
@@ -119,6 +126,28 @@ const noticeStore = storeToRefs(useNoticeStore());
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);
 const displayName = computed(() => userStore.nickname || '管理员');
+const displayRole = computed(() => {
+  const roles = userStore.roles || [];
+  if (roles.includes('superadmin') || roles.includes('admin')) return '超级管理员';
+  if (roles.includes('mkt_admin')) return '运营管理员';
+  if (roles.includes('mkt_merchant') || roles.includes('merchant')) return '商家账号';
+  if (roles.includes('mkt_viewer') || roles.includes('viewer')) return '只读访客';
+  return roles[0] && roles[0] !== 'ROLE_DEFAULT' ? roles[0] : '工作台成员';
+});
+const quotaPoints = ref(0);
+
+const toggleColorScheme = () => {
+  settingsStore.dark = !settingsStore.dark;
+};
+
+onMounted(async () => {
+  try {
+    const res = await getQuotaSummary();
+    quotaPoints.value = res.data?.availablePoints ?? 0;
+  } catch {
+    quotaPoints.value = 0;
+  }
+});
 
 // 搜索菜单
 const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
@@ -453,25 +482,27 @@ const handleCommand = (command: string) => {
 
 html.dark {
   .navbar.navtop .navtop-logo-shell {
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.82));
-    border-color: rgba(71, 85, 105, 0.42);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 8px 18px rgba(0, 0, 0, 0.24);
+    background: #161616;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
   }
 
   .navbar.navtop .topbar-container {
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.7));
-    border-color: rgba(71, 85, 105, 0.34);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 8px 22px rgba(0, 0, 0, 0.2);
+    background: #141414;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
   }
 
   .navbar .right-menu .right-menu-item,
   .navbar .right-menu .avatar-wrapper {
-    background: var(--app-navbar-bg);
-    border-color: var(--app-navbar-border);
+    background: #161616;
+    border-color: rgba(255, 255, 255, 0.08);
+
+    &:hover {
+      background: #222222;
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
   }
 }
 </style>

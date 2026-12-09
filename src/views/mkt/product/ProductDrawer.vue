@@ -33,8 +33,22 @@
       <el-form-item label="价格（元）">
         <el-input-number v-model="priceYuan" :min="0" :precision="2" :step="1" class="w-48" />
       </el-form-item>
-      <el-form-item label="主图 URL">
-        <el-input v-model="form.coverUrl" placeholder="输入主图链接（可由链接抓取回填）" />
+      <el-form-item label="商品主图">
+        <div class="w-full space-y-2">
+          <div class="flex gap-2">
+            <el-input v-model="form.coverUrl" placeholder="输入主图链接、链接抓取回填或右侧直接上传" />
+            <el-upload :show-file-list="false" :http-request="handleUploadCover" accept="image/*">
+              <el-button :loading="uploadingCover">上传主图</el-button>
+            </el-upload>
+          </div>
+          <el-image
+            v-if="form.coverUrl"
+            :src="form.coverUrl"
+            :preview-src-list="[form.coverUrl]"
+            fit="cover"
+            class="h-28 w-28 rounded-lg border"
+          />
+        </div>
       </el-form-item>
       <el-form-item label="核心卖点">
         <el-input v-model="form.sellingPoints" type="textarea" :rows="3" placeholder="材质、功效、促销点等" />
@@ -111,10 +125,11 @@
 </template>
 
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus';
+import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus';
 import { ElMessage } from 'element-plus';
 import { computed, reactive, ref, watch } from 'vue';
 import { createProduct, scrapeProductUrl, updateProduct } from '@/api/mkt/product';
+import { uploadOss } from '@/api/system/oss';
 import type {
   PlatformTypeVO,
   ProductBO,
@@ -146,6 +161,20 @@ const categoryOptions = [
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
 const scraping = ref(false);
+const uploadingCover = ref(false);
+
+const handleUploadCover = async (opt: UploadRequestOptions) => {
+  uploadingCover.value = true;
+  try {
+    const fd = new FormData();
+    fd.append('file', opt.file);
+    const res = await uploadOss(fd);
+    form.coverUrl = res.data?.url ?? '';
+    ElMessage.success('商品主图上传成功');
+  } finally {
+    uploadingCover.value = false;
+  }
+};
 const scrapeUrlInput = ref('');
 const priceYuan = ref<number | undefined>(undefined);
 
