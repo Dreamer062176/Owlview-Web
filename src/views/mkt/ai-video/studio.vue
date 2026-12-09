@@ -181,6 +181,7 @@
     <QuickPublishDrawer
       v-model:visible="publishDrawerVisible"
       :default-product-id="detail?.project.productId"
+      :default-asset-id="publishAssetId"
       :default-title="publishTitle || detail?.project.title"
       :default-body="publishBody"
       :default-video-url="publishVideoUrl"
@@ -348,6 +349,7 @@ const videoModels = ref<AiModelVO[]>([]);
 const selectedVideoModel = ref('');
 const publishDrawerVisible = ref(false);
 const publishVideoUrl = ref('');
+const publishAssetId = ref<number | undefined>(undefined);
 const publishTitle = ref('');
 const publishBody = ref('');
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -489,8 +491,13 @@ const handleRetry = async (stepRunId: number) => {
   await loadDetail();
 };
 
+const assetIdForUrl = (url?: string): number | undefined =>
+  detail.value?.assets?.find((a) => a.url && a.url === url)?.id;
+
 const goPublish = () => {
-  publishVideoUrl.value = (detail.value?.genTasks ?? []).find((t) => t.outputUrl)?.outputUrl ?? '';
+  const task = (detail.value?.genTasks ?? []).find((t) => t.outputUrl);
+  publishVideoUrl.value = task?.outputUrl ?? '';
+  publishAssetId.value = assetIdForUrl(task?.outputUrl);
   publishTitle.value = detail.value?.project.title ?? '';
   publishBody.value = (detail.value?.scripts ?? [])[0]?.voice ?? '';
   publishDrawerVisible.value = true;
@@ -498,6 +505,7 @@ const goPublish = () => {
 
 const goPublishWithVideo = (url?: string, title?: string, voice?: string) => {
   publishVideoUrl.value = url ?? '';
+  publishAssetId.value = assetIdForUrl(url);
   publishTitle.value = title || detail.value?.project.title || '';
   publishBody.value = voice ?? '';
   publishDrawerVisible.value = true;

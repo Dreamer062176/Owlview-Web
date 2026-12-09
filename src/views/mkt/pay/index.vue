@@ -82,6 +82,15 @@
         </el-tab-pane>
 
         <el-tab-pane label="套餐充值" name="recharge">
+          <el-alert
+            v-if="!PAY_CHANNEL_READY"
+            title="在线支付渠道接入中"
+            type="info"
+            show-icon
+            :closable="false"
+            class="mb-4"
+            description="微信/支付宝收款通道尚未正式开通，当前请联系客服或平台管理员通过后台调额充值；套餐价格与到账点数仅供预览。"
+          />
           <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800/40">
             <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
               <span>✦ 额度永久有效，支持团队成员共享</span>
@@ -244,7 +253,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
 import {
   createPayOrder,
@@ -257,6 +266,9 @@ import { getQuotaSummary, pageQuotaLedger } from '@/api/mkt/quota';
 import type { QuotaLedgerType, QuotaLedgerVO, QuotaSummaryVO } from '@/api/mkt/types';
 
 const INVOICE_STORAGE_KEY = 'mkt_invoice_profile_v1';
+
+// 支付渠道预留开关：正式接入微信/支付宝收款后置为 true，恢复建单与支付唤起
+const PAY_CHANNEL_READY = false;
 
 const ledgerLabelMap: Record<QuotaLedgerType, string> = {
   hold: '任务冻结',
@@ -345,6 +357,14 @@ const loadAll = async () => {
 };
 
 const handleCreateOrder = async (payProductId: number) => {
+  if (!PAY_CHANNEL_READY) {
+    await ElMessageBox.alert(
+      '在线支付渠道接入中，暂不支持自助充值。请联系客服或平台管理员通过后台调额充值，额度到账后即可正常提交生成任务。',
+      '支付渠道接入中',
+      { confirmButtonText: '知道了', type: 'info' }
+    );
+    return;
+  }
   orderingId.value = payProductId;
   try {
     const res = await createPayOrder(payProductId, payProvider.value);

@@ -149,12 +149,19 @@ export interface AiGenTaskVO {
   createTime: string;
 }
 
+export interface AiAssetRefVO {
+  id: number;
+  refId: number;
+  url: string;
+}
+
 export interface AiStudioDetailVO {
   project: AiProjectVO;
   rounds: AiRoundVO[];
   stepRuns: AiStepRunVO[];
   scripts: AiScriptVO[];
   genTasks?: AiGenTaskVO[];
+  assets?: AiAssetRefVO[];
 }
 
 export interface CreateAiProjectBO {

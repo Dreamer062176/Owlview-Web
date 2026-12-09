@@ -81,7 +81,7 @@
           </div>
           <div class="owl-menu-row" @click="addNode('video_gen', '视频')">
             <span class="flex items-center gap-2"><VideoCameraOutlined />视频生成</span>
-            <span class="opacity-50">30 点</span>
+            <span class="opacity-50">{{ canvasVideoPoints }} 点</span>
           </div>
           <div class="owl-menu-row" @click="addNode('product', '商品')">
             <span class="flex items-center gap-2"><ShoppingOutlined />商品货盘</span>
@@ -468,6 +468,7 @@ const tasks = ref<CanvasTaskVO[]>([]);
 const saving = ref(false);
 const runningAll = ref(false);
 const canvasNodePoints = ref(15);
+const canvasVideoPoints = ref(30);
 const runningNodeId = ref<string | null>(null);
 const selectedNodeId = ref<string | null>(null);
 const showMiniMap = ref(false);
@@ -919,6 +920,7 @@ onMounted(async () => {
   ]);
   products.value = prodRes.data?.rows ?? [];
   if (priceRes?.data?.canvasNode) canvasNodePoints.value = priceRes.data.canvasNode;
+  if (priceRes?.data?.aiVideoDefault) canvasVideoPoints.value = priceRes.data.aiVideoDefault;
 });
 
 onBeforeUnmount(() => {
