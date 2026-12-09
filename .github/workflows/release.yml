@@ -1,0 +1,80 @@
+name: Release Web
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy to server after build'
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install and build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Pack dist
+        run: tar -czf dist.tar.gz -C dist .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: dist.tar.gz
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' || inputs.deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+
+      - name: Upload dist archive to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: dist/dist.tar.gz
+          target: /opt/mkt/web/releases/
+          strip_components: 1
+
+      - name: Extract, switch current, reload nginx
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -e
+            REF="${{ github.ref_name }}"
+            cd /opt/mkt/web/releases
+            mkdir -p "${REF}"
+            tar -xzf dist.tar.gz -C "${REF}"
+            rm -f dist.tar.gz
+            ln -sfn "/opt/mkt/web/releases/${REF}" /opt/mkt/web/current
+            sudo nginx -t
+            sudo systemctl reload nginx
+            echo "web ${REF} deployed"
