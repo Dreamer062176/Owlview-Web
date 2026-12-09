@@ -29,6 +29,8 @@ interface ImportMetaEnv {
   VITE_APP_MESSAGE_ENABLED: string;
   VITE_APP_MESSAGE_TRANSPORT: string;
   VITE_APP_MESSAGE_PATH: string;
+  /** 错误调试开关：true=异常弹窗展示详细信息，false=仅友好提示 */
+  VITE_APP_ERROR_DEBUG?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

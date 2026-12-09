@@ -186,6 +186,8 @@ export const uploadAiPlugin = (sourceCode: string): AxiosPromise<AiPluginVO> =>
 export const listAiChannels = (): AxiosPromise<AiChannelVO[]> => request({ url: '/mkt/admin/ai/channels', method: 'get' });
 export const saveAiChannel = (data: Partial<AiChannelVO>): AxiosPromise<AiChannelVO> =>
   request({ url: '/mkt/admin/ai/channels', method: 'post', data });
+export const deleteAiChannel = (id: number): AxiosPromise<void> =>
+  request({ url: `/mkt/admin/ai/channels/${id}`, method: 'delete' });
 export const listChannelSecrets = (channelId: number): AxiosPromise<AiSecretVO[]> =>
   request({ url: `/mkt/admin/ai/channels/${channelId}/secrets`, method: 'get' });
 export const addChannelSecret = (data: { channelId: number; secretName: string; plainSecret: string; weight: number }): AxiosPromise<void> =>
@@ -206,6 +208,8 @@ export const importAiModels = (
 ): AxiosPromise<ModelImportVO> => request({ url: `/mkt/admin/ai/channels/${channelId}/models/import`, method: 'post', data: { items } });
 export const saveAiModel = (data: Partial<AiModelVO>): AxiosPromise<AiModelVO> =>
   request({ url: '/mkt/admin/ai/models', method: 'post', data });
+export const deleteAiModel = (id: number): AxiosPromise<void> =>
+  request({ url: `/mkt/admin/ai/models/${id}`, method: 'delete' });
 export const toggleAiModel = (id: number, enabled: boolean): AxiosPromise<void> =>
   request({ url: `/mkt/admin/ai/models/${id}/enabled`, method: 'patch', params: { enabled } });
 export const pageAiCallLogs = (query: PageQuery): AxiosPromise<PageResult<AiCallLogVO>> =>

@@ -6,7 +6,7 @@
           <template #header>
             <div class="flex items-center justify-between">
               <span class="font-medium">渠道列表（左渠道）</span>
-              <el-button type="primary" size="small" @click="channelDialog = true">新增渠道</el-button>
+              <el-button type="primary" size="small" @click="openChannelDialog">新增渠道</el-button>
             </div>
           </template>
           <el-table v-loading="loading" :data="channels" highlight-current-row border @current-change="selectChannel">
@@ -17,6 +17,11 @@
                 <el-button link type="primary" :loading="probingId === row.id" @click.stop="handleProbe(row.id)">
                   测连通
                 </el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="80" align="center">
+              <template #default="{ row }">
+                <el-button link type="danger" @click.stop="handleDeleteChannel(row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -72,9 +77,10 @@
                 <el-switch :model-value="row.enabled" @change="handleToggleModel(row, Boolean($event))" />
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="75" align="center">
+            <el-table-column label="操作" width="110" align="center">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="openEditModel(row)">编辑</el-button>
+                <el-button link type="danger" size="small" @click="handleDeleteModel(row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -85,20 +91,19 @@
 
     <el-dialog v-model="channelDialog" title="新增渠道" width="480px">
       <el-form :model="channelForm" label-width="95px">
-        <el-form-item label="渠道 Key"><el-input v-model="channelForm.channelKey" /></el-form-item>
-        <el-form-item label="名称"><el-input v-model="channelForm.name" /></el-form-item>
+        <el-form-item label="渠道 Key">
+          <el-input v-model="channelForm.channelKey" maxlength="64" placeholder="内部标识，如 ow（不是 API Key）" />
+          <div class="mt-1 text-xs text-gray-400">
+            小写字母、数字、短横线组成的内部标识；API Key 保存后到右侧「密钥池 → 添加密钥」。
+          </div>
+        </el-form-item>
+        <el-form-item label="名称"><el-input v-model="channelForm.name" maxlength="128" /></el-form-item>
         <el-form-item label="协议插件">
-          <el-select v-model="channelForm.pluginKey" class="w-full">
-            <el-option label="openai（文本）" value="openai" />
-            <el-option label="openai-image（图片）" value="openai-image" />
-            <el-option label="doubao-image（豆包 Seedream 图片）" value="doubao-image" />
-            <el-option label="doubao-video（豆包视频）" value="doubao-video" />
-            <el-option label="doubao-audio（豆包语音）" value="doubao-audio" />
-            <el-option label="kling（可灵视频）" value="kling" />
-            <el-option label="hailuo（海螺视频）" value="hailuo" />
+          <el-select v-model="channelForm.pluginKey" class="w-full" filterable placeholder="选择协议插件">
+            <el-option v-for="p in plugins" :key="p.pluginKey" :label="`${p.pluginKey} · ${p.name}`" :value="p.pluginKey" />
           </el-select>
         </el-form-item>
-        <el-form-item label="Base URL"><el-input v-model="channelForm.baseUrl" placeholder="https://api.openai.com" /></el-form-item>
+        <el-form-item label="Base URL"><el-input v-model="channelForm.baseUrl" maxlength="512" placeholder="https://api.openai.com" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="channelDialog = false">取消</el-button>
@@ -144,21 +149,25 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
 import ModelPullDialog from './ModelPullDialog.vue';
 import {
   addChannelSecret,
   checkAiChannelHealth,
+  deleteAiChannel,
+  deleteAiModel,
   deleteChannelSecret,
   listAiChannels,
   listAiModels,
+  listAiPlugins,
   listChannelSecrets,
   saveAiChannel,
   saveAiModel,
   toggleAiModel,
   type AiChannelVO,
   type AiModelVO,
+  type AiPluginVO,
   type AiSecretVO
 } from '@/api/mkt/ai';
 
@@ -166,6 +175,7 @@ const loading = ref(false);
 const submitting = ref(false);
 const probingId = ref<number | null>(null);
 const channels = ref<AiChannelVO[]>([]);
+const plugins = ref<AiPluginVO[]>([]);
 const currentChannel = ref<AiChannelVO | null>(null);
 const secrets = ref<AiSecretVO[]>([]);
 const models = ref<AiModelVO[]>([]);
@@ -189,6 +199,15 @@ const loadChannels = async () => {
   }
 };
 
+const loadPlugins = async () => {
+  const res = await listAiPlugins();
+  plugins.value = res.data ?? [];
+};
+
+// 默认选 openai：插件列表按 key 排序，直接取第一个会落到 doubao-audio
+const defaultPluginKey = () =>
+  plugins.value.some((p) => p.pluginKey === 'openai') ? 'openai' : (plugins.value[0]?.pluginKey ?? 'openai');
+
 const selectChannel = async (ch: AiChannelVO | null) => {
   currentChannel.value = ch;
   if (!ch) {
@@ -201,10 +220,33 @@ const selectChannel = async (ch: AiChannelVO | null) => {
   models.value = modRes.data ?? [];
 };
 
+const openChannelDialog = () => {
+  Object.assign(channelForm, {
+    channelKey: '',
+    name: '',
+    pluginKey: defaultPluginKey(),
+    baseUrl: ''
+  });
+  if (!plugins.value.length) void loadPlugins();
+  channelDialog.value = true;
+};
+
 const submitChannel = async () => {
+  const channelKey = channelForm.channelKey.trim();
+  const name = channelForm.name.trim();
+  const baseUrl = channelForm.baseUrl.trim();
+  if (!channelKey || !name || !baseUrl) {
+    ElMessage.warning('请填写渠道 Key、名称和 Base URL');
+    return;
+  }
+  // 与后端 MktAiChannelValidator 同口径：避免把 API Key 当渠道标识提交
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(channelKey)) {
+    ElMessage.warning('渠道 Key 只能是小写字母、数字和短横线，以字母或数字开头（它不是 API Key）');
+    return;
+  }
   submitting.value = true;
   try {
-    await saveAiChannel({ ...channelForm });
+    await saveAiChannel({ ...channelForm, channelKey, name, baseUrl });
     ElMessage.success('渠道已保存');
     channelDialog.value = false;
     await loadChannels();
@@ -225,6 +267,26 @@ const submitSecret = async () => {
   } finally {
     submitting.value = false;
   }
+};
+
+const handleDeleteChannel = async (row: AiChannelVO) => {
+  try {
+    await ElMessageBox.confirm(
+      `删除渠道「${row.name}」会一并删除它的密钥池与模型；历史任务与调用日志保留，删除后不可恢复。`,
+      '确认删除渠道',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+    );
+  } catch {
+    return;
+  }
+  await deleteAiChannel(row.id);
+  ElMessage.success('渠道已删除');
+  if (currentChannel.value?.id === row.id) {
+    currentChannel.value = null;
+    secrets.value = [];
+    models.value = [];
+  }
+  await loadChannels();
 };
 
 const handleDeleteSecret = async (id: number) => {
@@ -302,7 +364,23 @@ const handleToggleModel = async (row: AiModelVO, enabled: boolean) => {
   ElMessage.success(enabled ? '已启用' : '已停用');
 };
 
+const handleDeleteModel = async (row: AiModelVO) => {
+  try {
+    await ElMessageBox.confirm(
+      `删除模型「${row.name}」（${row.modelKey}）后，创作页将立即无法选用它；历史任务与调用日志保留，删除后不可恢复。`,
+      '确认删除模型',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+    );
+  } catch {
+    return;
+  }
+  await deleteAiModel(row.id);
+  ElMessage.success('模型已删除');
+  await reloadCurrent();
+};
+
 onMounted(() => {
   void loadChannels();
+  void loadPlugins();
 });
 </script>

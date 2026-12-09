@@ -1,5 +1,6 @@
 import type { LoadingInstance } from 'element-plus';
 import axiosModule from 'axios';
+import { h } from 'vue';
 import { HttpStatus } from '@/enums/RespEnum';
 import { getLanguage } from '@/lang';
 import cache from '@/plugins/cache';
@@ -7,6 +8,7 @@ import router from '@/router';
 import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
 import { decryptBase64, decryptWithAes, encryptBase64, encryptWithAes, generateAesKey } from '@/utils/crypto';
+import { formatErrorDebugDetail, isErrorDebugEnabled } from '@/utils/error-debug';
 import { errorCode } from '@/utils/errorCode';
 import { decrypt, encrypt } from '@/utils/jsencrypt';
 import { blobValidate, tansParams } from '@/utils/ruoyi';
@@ -85,6 +87,43 @@ export async function extractErrorMessage(error: any): Promise<string | undefine
     return responseMessage;
   }
   return normalizeErrorMessage(error?.message);
+}
+
+interface RequestErrorMeta {
+  method?: string;
+  url?: string;
+  status?: number | string;
+  code?: number | string;
+  detail?: unknown;
+}
+
+/**
+ * 统一接口错误提示：
+ * - 正式模式：仅展示友好文案
+ * - 调试模式（VITE_APP_ERROR_DEBUG=true）：弹窗展示请求方法 / 地址 / 状态码 / 业务码 / 原始响应，常驻可关闭
+ */
+function showRequestError(message: string, meta: RequestErrorMeta, type: 'error' | 'warning' = 'error') {
+  if (!isErrorDebugEnabled()) {
+    if (type === 'warning') {
+      ElMessage({ message, type: 'warning' });
+    } else {
+      ElMessage({ message, type: 'error', duration: 5 * 1000 });
+    }
+    return;
+  }
+
+  console.error('[ErrorDebug][Http]', meta);
+  ElNotification({
+    title: type === 'warning' ? '接口告警（调试模式）' : '接口异常（调试模式）',
+    message: h(
+      'pre',
+      { style: 'margin:0;white-space:pre-wrap;word-break:break-all;font-size:12px;line-height:1.6;' },
+      formatErrorDebugDetail(message, { source: 'Http', ...meta })
+    ),
+    type,
+    duration: 15000,
+    showClose: true
+  });
 }
 
 export const globalHeaders = () => {
@@ -198,6 +237,9 @@ service.interceptors.response.use(
     const code = res.data.code || HttpStatus.SUCCESS;
     // 获取错误信息
     const msg = res.data.msg || errorCode[code] || errorCode['default'];
+    const config = res.config || {};
+    const method = String(config.method || '').toUpperCase();
+    const url = config.url;
     // 二进制数据则直接返回
     if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
       return res.data;
@@ -236,13 +278,17 @@ service.interceptors.response.use(
 			}
       return Promise.reject('无效的会话，或者会话已过期，请重新登录。');
     } else if (code === HttpStatus.SERVER_ERROR) {
-      ElMessage({ message: msg, type: 'error' });
+      showRequestError(msg, { method, url, status: res.status, code, detail: res.data });
       return Promise.reject(createHandledError(msg));
     } else if (code === HttpStatus.WARN) {
-      ElMessage({ message: msg, type: 'warning' });
+      showRequestError(msg, { method, url, status: res.status, code, detail: res.data }, 'warning');
       return Promise.reject(createHandledError(msg));
     } else if (code !== HttpStatus.SUCCESS) {
-      ElNotification.error({ title: msg });
+      if (isErrorDebugEnabled()) {
+        showRequestError(msg, { method, url, status: res.status, code, detail: res.data });
+      } else {
+        ElNotification.error({ title: msg });
+      }
       return Promise.reject(createHandledError(msg));
     } else {
       return Promise.resolve(res.data);
@@ -250,7 +296,14 @@ service.interceptors.response.use(
   },
   async (error: any) => {
     const message = (await extractErrorMessage(error)) || errorCode['default'];
-    ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    const config = error?.config || {};
+    showRequestError(message, {
+      method: String(config.method || '').toUpperCase(),
+      url: config.url,
+      status: error?.response?.status,
+      code: error?.response?.data?.code,
+      detail: { params: config.params, data: config.data, response: error?.response?.data }
+    });
     error.isHandled = true;
     return Promise.reject(error);
   }

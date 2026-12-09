@@ -28,6 +28,10 @@ export default defineConfig(({ mode, command }) => {
       host: '0.0.0.0',
       port: Number(env.VITE_APP_PORT),
       open: true,
+      hmr: {
+        // 编译错误浮层：错误调试开关打开时展示，关闭时仅保留控制台输出
+        overlay: String(env.VITE_APP_ERROR_DEBUG ?? '').toLowerCase() !== 'false'
+      },
       proxy: {
         [env.VITE_APP_BASE_API]: {
           target: 'http://localhost:8080',

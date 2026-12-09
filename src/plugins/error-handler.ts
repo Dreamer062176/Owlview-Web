@@ -1,7 +1,10 @@
 import type { App } from 'vue';
 import type { Router } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { h } from 'vue';
+import { ElMessage, ElNotification } from 'element-plus';
 import { isHandledRequestError } from '@/utils/request';
+import type { ErrorDebugMeta } from '@/utils/error-debug';
+import { formatErrorDebugDetail, installErrorDebugConsole, isErrorDebugEnabled, logErrorDebug, logErrorDebugBanner } from '@/utils/error-debug';
 
 const IGNORED_PATTERNS = [/ResizeObserver loop/i, /Script error\.?/i, /NavigationDuplicated/i];
 const CHUNK_LOAD_PATTERNS = [
@@ -33,23 +36,43 @@ function isChunkLoadError(message: string): boolean {
   return CHUNK_LOAD_PATTERNS.some((pattern) => pattern.test(message));
 }
 
-function notifyErrorOnce(message: string) {
+function markNotified(key: string): boolean {
   const now = Date.now();
-  const lastAt = recentErrors.get(message) ?? 0;
-  if (now - lastAt < RECENT_ERROR_TTL_MS) return;
-  recentErrors.set(message, now);
+  const lastAt = recentErrors.get(key) ?? 0;
+  if (now - lastAt < RECENT_ERROR_TTL_MS) return false;
+  recentErrors.set(key, now);
 
   // 定期清理过期记录，避免长期运行内存增长
   if (recentErrors.size > 50) {
-    for (const [key, ts] of recentErrors.entries()) {
-      if (now - ts >= RECENT_ERROR_TTL_MS) recentErrors.delete(key);
+    for (const [item, ts] of recentErrors.entries()) {
+      if (now - ts >= RECENT_ERROR_TTL_MS) recentErrors.delete(item);
     }
   }
+  return true;
+}
 
+function notifyErrorOnce(message: string) {
+  if (!markNotified(`msg:${message}`)) return;
   ElMessage.error({
     message,
     duration: 4000,
     grouping: true
+  });
+}
+
+/** 调试模式：多行详情常驻弹窗，手动关闭，便于联调与自测定位 */
+function notifyDebugOnce(source: string, message: string, meta?: ErrorDebugMeta) {
+  if (!markNotified(`debug:${source}:${message}`)) return;
+  ElNotification({
+    title: `[${source}] 调试异常`,
+    message: h(
+      'pre',
+      { style: 'margin:0;white-space:pre-wrap;word-break:break-all;font-size:12px;line-height:1.6;' },
+      formatErrorDebugDetail(message, { source, ...meta })
+    ),
+    type: 'error',
+    duration: 15000,
+    showClose: true
   });
 }
 
@@ -63,28 +86,41 @@ function reportError(source: string, error: unknown, extra?: Record<string, unkn
     return;
   }
 
-  console.error(`[WebErrorInterceptor][${source}]`, error, extra ?? '');
+  const debug = isErrorDebugEnabled();
+  if (debug) {
+    logErrorDebug(source, error, { source, detail: extra });
+  } else {
+    console.error(`[WebErrorInterceptor][${source}]`, error, extra ?? '');
+  }
 
   if (isChunkLoadError(rawMsg)) {
     const reloadKey = 'owlview_chunk_reloaded';
     if (!sessionStorage.getItem(reloadKey)) {
       sessionStorage.setItem(reloadKey, '1');
-      notifyErrorOnce('检测到版本更新，正在自动刷新页面...');
+      if (debug) notifyDebugOnce(source, rawMsg, { detail: extra });
+      else notifyErrorOnce('检测到版本更新，正在自动刷新页面...');
       window.location.reload();
       return;
     }
-    notifyErrorOnce('页面资源加载失败，请手动刷新浏览器');
+    if (debug) notifyDebugOnce(source, `页面资源加载失败：${rawMsg}`, { detail: extra });
+    else notifyErrorOnce('页面资源加载失败，请手动刷新浏览器');
     return;
   }
 
-  const displayMsg = import.meta.env.DEV ? `[${source}] ${rawMsg}` : '页面操作异常，请稍后重试';
-  notifyErrorOnce(displayMsg);
+  if (debug) {
+    notifyDebugOnce(source, rawMsg, { detail: extra });
+    return;
+  }
+  notifyErrorOnce('页面操作异常，请稍后重试');
 }
 
 /**
  * 安装 Web 端全局报错拦截器（Vue 组件错误 / 未捕获 Promise / 全局 JS 运行时 / 路由分包加载失败）
  */
 export function installGlobalErrorInterceptor(app: App, router: Router) {
+  installErrorDebugConsole();
+  logErrorDebugBanner('Web');
+
   // 1. Vue 组件渲染、生命周期、事件回调异常
   app.config.errorHandler = (err, instance, info) => {
     const opts = instance?.$options as Record<string, unknown> | undefined;
