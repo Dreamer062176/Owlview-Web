@@ -6,7 +6,7 @@
           <div>
             <span class="font-medium text-base">首页与登录页展示配置</span>
             <div class="mt-1 text-xs text-gray-500">
-              支持配置图片海报与短视频成片混排轮播，作用于未登录游客官网首页及登录页背景舞台；未配置时自动回退默认深蓝主题。
+              支持配置图片海报与短视频成片混排轮播，以及官网首页/登录页的品牌、主标题、副标题、胶囊文案与分块显隐；未配置时自动回退默认文案与深蓝主题。
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -50,11 +50,40 @@
           </el-form-item>
 
           <el-form-item label="官网主标题覆盖">
-            <el-input v-model="settings.heroTitle" maxlength="120" placeholder="留空则使用默认官网主标题" clearable />
+            <el-input v-model="settings.heroTitle" maxlength="120" placeholder="留空则使用下方「前缀 + 轮换词」" clearable />
+            <span class="ml-3 text-xs text-gray-500">填写后整句静态显示，不再轮换</span>
           </el-form-item>
 
           <el-form-item label="官网副标题覆盖">
             <el-input v-model="settings.heroSubtitle" maxlength="255" placeholder="留空则使用默认官网副标题" clearable />
+          </el-form-item>
+
+          <el-form-item label="主标题前缀">
+            <el-input v-model="settings.heroPrefix" maxlength="80" placeholder="默认：从一件商品，到一条" clearable />
+          </el-form-item>
+
+          <el-form-item label="主标题轮换词">
+            <el-input
+              v-model="settings.heroSwapWords"
+              maxlength="255"
+              placeholder="默认：爆款,大片,短片"
+              clearable
+            />
+            <span class="ml-3 text-xs text-gray-500">英文逗号分隔，最多 6 个；缺标点自动补句号</span>
+          </el-form-item>
+
+          <el-form-item label="胶囊文案覆盖">
+            <el-input v-model="settings.heroPill" maxlength="80" placeholder="默认：AI 电商短视频创作平台" clearable />
+          </el-form-item>
+
+          <el-form-item label="块级显隐" class="md:col-span-2">
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+              <el-checkbox v-model="settings.showBrand">顶部品牌区</el-checkbox>
+              <el-checkbox v-model="settings.showPill">胶囊标签</el-checkbox>
+              <el-checkbox v-model="settings.showHeroTitle">主标题</el-checkbox>
+              <el-checkbox v-model="settings.showHeroSubtitle">副标题</el-checkbox>
+              <el-checkbox v-model="settings.showIdeaDock">创作输入胶囊</el-checkbox>
+            </div>
           </el-form-item>
         </div>
       </el-form>

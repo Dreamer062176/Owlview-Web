@@ -1,15 +1,23 @@
 <template>
-  <div class="auth-card" :class="{ 'is-modal': modal }">
-    <div class="title-box">
-      <div>
-        <p class="eyebrow">{{ brandTitle }} · {{ activeMode === 'login' ? 'Sign In' : 'Register' }}</p>
-        <h3 class="title">{{ activeMode === 'login' ? title : '创建账号' }}</h3>
-        <p class="subtitle">
-          {{ activeMode === 'login' ? '登录进入营销创作与发布工作台。' : '注册新账号，立即体验 AI 电商短视频创作闭环。' }}
-        </p>
-      </div>
-      <lang-select v-if="!modal" />
+  <div class="auth-card" :class="{ 'is-stage-dark': darkStage }">
+    <div v-if="showHeader" class="card-head">
+      <h2 class="card-title">{{ activeMode === 'login' ? '登录' : `加入 ${brandTitle}` }}</h2>
+      <button
+        v-if="closable"
+        type="button"
+        class="close-btn"
+        aria-label="关闭（Esc）"
+        title="关闭（Esc）"
+        @click="emit('close')"
+      >
+        ×
+      </button>
     </div>
+
+    <p v-if="carryIdea" class="carry-banner">
+      <span class="carry-spark">✦</span>
+      <span class="carry-text">登录后继续：{{ carryIdea }}</span>
+    </p>
 
     <div v-if="allowRegister" class="mode-tabs">
       <button
@@ -18,7 +26,7 @@
         :class="{ active: activeMode === 'login' }"
         @click="switchMode('login')"
       >
-        账号登录
+        登录
       </button>
       <button
         type="button"
@@ -26,7 +34,7 @@
         :class="{ active: activeMode === 'register' }"
         @click="switchMode('register')"
       >
-        免费注册
+        注册
       </button>
     </div>
 
@@ -81,28 +89,20 @@
 
       <div class="form-meta">
         <el-checkbox v-model="loginForm.rememberMe">{{ $t('login.rememberPassword') }}</el-checkbox>
-        <div class="flex items-center gap-3">
-          <a class="link-type cursor-pointer text-xs" @click="forgotDialogVisible = true">忘记密码？</a>
-          <a v-if="allowRegister" class="link-type cursor-pointer text-xs" @click="switchMode('register')">
-            {{ $t('login.switchRegisterPage') }}
-          </a>
-        </div>
-      </div>
-
-      <div class="social-panel">
-        <span class="social-label">快捷登录</span>
-        <div class="social-actions">
-          <el-button circle :title="$t('login.social.wechat')" @click="doSocialLogin('wechat')">
+        <div class="meta-right">
+          <button type="button" class="meta-link" @click="forgotDialogVisible = true">忘记密码？</button>
+          <button type="button" class="wechat-mini" :title="$t('login.social.wechat')" @click="doSocialLogin('wechat')">
             <svg-icon icon-class="wechat" />
-          </el-button>
+            <span>微信登录</span>
+          </button>
         </div>
       </div>
 
       <el-form-item class="submit-row">
-        <el-button :loading="loading" size="large" type="primary" class="submit-button" @click.prevent="handleLogin">
-          <span v-if="!loading">{{ $t('login.login') }}</span>
+        <button type="button" class="stage-submit-btn" :disabled="loading" @click="handleLogin">
+          <span v-if="!loading">{{ $t('login.login') }} →</span>
           <span v-else>{{ $t('login.logging') }}</span>
-        </el-button>
+        </button>
       </el-form-item>
     </el-form>
 
@@ -169,22 +169,11 @@
         </div>
       </el-form-item>
 
-      <div class="form-meta">
-        <span class="text-xs text-gray-400">注册成功后可直接切换到登录进入工作台</span>
-        <a class="link-type cursor-pointer text-xs" @click="switchMode('login')">已有账号？去登录</a>
-      </div>
-
       <el-form-item class="submit-row">
-        <el-button
-          :loading="loading"
-          size="large"
-          type="primary"
-          class="submit-button"
-          @click.prevent="handleRegister"
-        >
-          <span v-if="!loading">{{ $t('register.register') }}</span>
+        <button type="button" class="stage-submit-btn" :disabled="loading" @click="handleRegister">
+          <span v-if="!loading">{{ $t('register.register') }} →</span>
           <span v-else>{{ $t('register.registering') }}</span>
-        </el-button>
+        </button>
       </el-form-item>
     </el-form>
 
@@ -216,26 +205,33 @@ import { useUserStore } from '@/store/modules/user';
 const props = withDefaults(
   defineProps<{
     initialMode?: 'login' | 'register';
-    modal?: boolean;
+    darkStage?: boolean;
+    closable?: boolean;
+    showHeader?: boolean;
     allowRegister?: boolean;
     brandTitleOverride?: string;
     redirectPath?: string;
+    carryIdea?: string;
   }>(),
   {
     initialMode: 'login',
-    modal: false,
+    darkStage: true,
+    closable: false,
+    showHeader: true,
     allowRegister: true,
     brandTitleOverride: '',
-    redirectPath: '/mkt/home'
+    redirectPath: '/mkt/home',
+    carryIdea: ''
   }
 );
 
 const emit = defineEmits<{
   (e: 'success'): void;
+  (e: 'close'): void;
+  (e: 'mode-change', mode: 'login' | 'register'): void;
 }>();
 
 const defaultTitle = import.meta.env.VITE_APP_TITLE || 'Owlview 营销';
-const title = computed(() => props.brandTitleOverride || defaultTitle);
 const brandTitle = computed(() => props.brandTitleOverride || import.meta.env.VITE_APP_LOGO_TITLE || defaultTitle);
 
 const userStore = useUserStore();
@@ -324,6 +320,7 @@ const getCode = async () => {
 const switchMode = (mode: 'login' | 'register') => {
   if (activeMode.value === mode) return;
   activeMode.value = mode;
+  emit('mode-change', mode);
   void getCode();
 };
 
@@ -365,6 +362,7 @@ const handleRegister = () => {
       loginForm.value.username = registerForm.value.username;
       loginForm.value.password = registerForm.value.password;
       activeMode.value = 'login';
+      emit('mode-change', 'login');
       await getCode();
     } else if (captchaEnabled.value) {
       await getCode();
@@ -402,175 +400,146 @@ onMounted(() => {
 <style lang="scss" scoped>
 .auth-card {
   width: 100%;
-  padding: 34px 30px 26px;
-  border-radius: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 30px 80px rgba(2, 8, 23, 0.36);
-  backdrop-filter: blur(20px);
-  background: var(--app-surface-bg, rgba(255, 255, 255, 0.96));
+  color: #f4f4f5;
 }
 
-.auth-card.is-modal {
-  padding: 6px 4px 4px;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-  background: transparent;
-}
-
-.title-box {
+.card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+}
 
-  .eyebrow {
-    margin: 0 0 6px;
-    color: var(--app-accent-strong, #2563eb);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
+.card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #fafafa;
+}
 
-  .title {
-    margin: 0;
-    color: var(--app-text-title, #0f172a);
-    font-weight: 700;
-    font-size: 28px;
-    letter-spacing: -0.03em;
-  }
+.close-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.16s ease, color 0.16s ease;
 
-  .subtitle {
-    margin: 6px 0 0;
-    color: var(--app-text-muted, #64748b);
-    font-size: 13.5px;
-    line-height: 1.65;
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
   }
+}
 
-  :deep(.lang-select--style) {
-    line-height: 0;
-    color: var(--app-text-muted);
-    padding: 10px;
-    border-radius: 14px;
-    background: var(--app-elevated-soft-bg);
-    border: 1px solid var(--app-surface-border);
-  }
+.carry-banner {
+  margin: 0 0 14px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.carry-spark {
+  color: #f5a640;
+  flex-shrink: 0;
+}
+
+.carry-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mode-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
   padding: 4px;
   margin-bottom: 18px;
-  border-radius: 14px;
-  background: var(--app-elevated-soft-bg, rgba(148, 163, 184, 0.14));
-  border: 1px solid var(--app-surface-border, rgba(148, 163, 184, 0.2));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .mode-tab {
-  height: 36px;
+  height: 34px;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   background: transparent;
-  color: var(--app-text-muted, #64748b);
-  font-size: 13.5px;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
 
   &.active {
-    background: var(--el-bg-color, #ffffff);
-    color: var(--app-text-title, #0f172a);
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-weight: 600;
   }
 }
 
-.auth-form .el-input {
-  height: 46px;
+.auth-form :deep(.el-form-item) {
+  margin-bottom: 14px;
+}
+
+.auth-form :deep(.el-input__wrapper) {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+  transition: box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.auth-form :deep(.el-input__wrapper.is-focus) {
+  background-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.34) inset;
+}
+
+.auth-form :deep(.el-input__inner) {
+  color: #fafafa;
+  font-size: 14px;
+
+  &::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+  }
+}
+
+.auth-form :deep(.el-input__prefix),
+.auth-form :deep(.el-input__suffix) {
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .auth-form .input-icon {
-  height: 44px;
   width: 14px;
-  margin-left: 0;
+  height: 14px;
 }
 
 .captcha-row {
   :deep(.el-form-item__content) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 122px;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 114px;
+    gap: 10px;
   }
 }
 
-.form-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: -2px 0 16px;
-}
-
-.social-panel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  margin-bottom: 18px;
-  border-radius: 18px;
-  background: var(--app-elevated-soft-bg);
-  border: 1px solid var(--app-surface-border);
-}
-
-.social-label {
-  color: var(--app-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.social-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.submit-row {
-  margin-bottom: 0;
-}
-
-.submit-button {
-  width: 100%;
-  height: 48px;
-  border-radius: 16px;
-  box-shadow: 0 18px 34px rgba(53, 109, 255, 0.22);
-}
-
-.auth-form :deep(.el-input__wrapper) {
-  min-height: 46px;
-  background-color: var(--el-bg-color);
-  border-radius: 14px;
-  box-shadow: 0 0 0 1px var(--app-surface-border) inset;
-}
-
-.auth-form :deep(.el-input__wrapper.is-focus) {
-  box-shadow:
-    0 0 0 1px rgba(53, 109, 255, 0.26) inset,
-    0 0 0 4px rgba(53, 109, 255, 0.12);
-}
-
 .login-code {
-  height: 46px;
-  box-sizing: border-box;
-  border-radius: 14px;
+  height: 44px;
+  border-radius: 999px;
   overflow: hidden;
-  background: var(--el-bg-color);
-  border: 1px solid var(--app-surface-border);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.92);
 
   img {
     cursor: pointer;
@@ -581,13 +550,84 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 640px) {
-  .auth-card:not(.is-modal) {
-    padding: 24px 18px 20px;
+.form-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 18px;
+}
+
+.form-meta :deep(.el-checkbox__label) {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12.5px;
+}
+
+.form-meta :deep(.el-checkbox__inner) {
+  background-color: transparent;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.form-meta :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+  background-color: #fafafa;
+  border-color: #fafafa;
+
+  &::after {
+    border-color: #111113;
+  }
+}
+
+.meta-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meta-link,
+.wechat-mini {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.16s ease;
+
+  &:hover {
+    color: #ffffff;
+  }
+}
+
+.submit-row {
+  margin-bottom: 0 !important;
+}
+
+.stage-submit-btn {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: #fafafa;
+  color: #111113;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.16s ease, transform 0.14s ease;
+
+  &:hover:not(:disabled) {
+    opacity: 0.92;
   }
 
-  .captcha-row :deep(.el-form-item__content) {
-    grid-template-columns: 1fr;
+  &:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 }
 </style>

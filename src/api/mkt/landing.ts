@@ -13,6 +13,17 @@ export interface LandingSettings {
   brandSubtitle: string;
   heroTitle: string;
   heroSubtitle: string;
+  /** 主标题前缀（轮换模式；留空用前端默认） */
+  heroPrefix: string;
+  /** 主标题轮换词，英文逗号分隔（留空用前端默认） */
+  heroSwapWords: string;
+  /** 顶部胶囊文案（留空用前端默认） */
+  heroPill: string;
+  showBrand: boolean;
+  showPill: boolean;
+  showHeroTitle: boolean;
+  showHeroSubtitle: boolean;
+  showIdeaDock: boolean;
 }
 
 export interface LandingShowcaseItem {
@@ -44,7 +55,15 @@ export const DEFAULT_LANDING_SETTINGS: LandingSettings = {
   brandTitle: '',
   brandSubtitle: '',
   heroTitle: '',
-  heroSubtitle: ''
+  heroSubtitle: '',
+  heroPrefix: '',
+  heroSwapWords: '',
+  heroPill: '',
+  showBrand: true,
+  showPill: true,
+  showHeroTitle: true,
+  showHeroSubtitle: true,
+  showIdeaDock: true
 };
 
 /** 公开读取首页/登录页展示配置（免登录） */

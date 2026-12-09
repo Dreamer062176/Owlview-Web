@@ -48,7 +48,8 @@
       </div>
     </div>
 
-    <div class="stage-scrim" :class="{ 'is-strong': strongScrim }" aria-hidden="true" />
+    <!-- Pro 同款中性电影遮罩：中间 24%-58% 完全透明，只柔和压暗上下边缘与文字背后 -->
+    <div class="stage-scrim" aria-hidden="true" />
   </div>
 </template>
 
@@ -60,11 +61,9 @@ const props = withDefaults(
   defineProps<{
     player: LandingShowcasePlayer;
     framed?: boolean;
-    strongScrim?: boolean;
   }>(),
   {
-    framed: false,
-    strongScrim: false
+    framed: false
   }
 );
 
@@ -170,10 +169,7 @@ watch(
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 12% 12%, rgba(53, 109, 255, 0.24), transparent 28%),
-    radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.2), transparent 28%),
-    linear-gradient(135deg, #071120 0%, #0f1b33 42%, #15345f 100%);
+  background: #101012;
 }
 
 .showcase-stage.is-framed {
@@ -184,8 +180,8 @@ watch(
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 60% at 72% 28%, rgba(56, 189, 248, 0.16), transparent 70%),
-    radial-gradient(ellipse 60% 60% at 18% 85%, rgba(59, 130, 246, 0.18), transparent 70%);
+    radial-gradient(ellipse 70% 60% at 70% 30%, rgba(92, 80, 165, 0.32), transparent 70%),
+    radial-gradient(ellipse 60% 60% at 20% 85%, rgba(145, 76, 120, 0.24), transparent 70%);
 }
 
 .stage-layers {
@@ -213,7 +209,7 @@ watch(
 
 .stage-video {
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.22s ease;
 }
 
 .stage-video.is-ready {
@@ -222,7 +218,7 @@ watch(
 
 .stage-image {
   transform: scale(1);
-  transition: transform 9s ease-out;
+  transition: transform 10s ease-out;
 }
 
 .stage-image.is-zooming {
@@ -235,13 +231,13 @@ watch(
   z-index: 5;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(6, 13, 26, 0.62) 0%, rgba(6, 13, 26, 0.26) 36%, rgba(6, 13, 26, 0.45) 72%, rgba(6, 13, 26, 0.84) 100%),
-    radial-gradient(ellipse 65% 55% at 50% 48%, rgba(6, 13, 26, 0.2), rgba(6, 13, 26, 0.52) 100%);
-}
-
-.stage-scrim.is-strong {
-  background:
-    linear-gradient(180deg, rgba(6, 13, 26, 0.7) 0%, rgba(6, 13, 26, 0.4) 40%, rgba(6, 13, 26, 0.86) 100%),
-    radial-gradient(ellipse 60% 50% at 50% 45%, rgba(6, 13, 26, 0.28), rgba(6, 13, 26, 0.62) 100%);
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.55) 0%,
+      transparent 24%,
+      transparent 58%,
+      rgba(0, 0, 0, 0.55) 100%
+    ),
+    radial-gradient(ellipse 58% 46% at 50% 47%, rgba(0, 0, 0, 0.32), transparent 72%);
 }
 </style>
