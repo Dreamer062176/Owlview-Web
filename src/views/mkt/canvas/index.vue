@@ -1,11 +1,11 @@
-<template>
+﻿<template>
   <div
     class="owl-canvas-stage relative h-[calc(100vh-84px)] w-full overflow-hidden"
     style="background: var(--canvas-bg, #f7f7f7)"
   >
     <!-- 1. 左上角悬浮胶囊（画布切换 + 原地改名 + 保存状态） -->
     <div class="owl-chrome-pill absolute left-4 top-4 z-20 flex items-center gap-1.5 px-2.5 py-1.5">
-      <el-dropdown trigger="click" @command="handleSwitchCanvas">
+      <a-dropdown trigger="['click']">
         <button
           type="button"
           class="flex h-7 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-[var(--app-text-title)] transition-colors hover:bg-[var(--app-accent-soft)] cursor-pointer bg-transparent border-0"
@@ -13,18 +13,19 @@
           <AppstoreOutlined class="text-xs opacity-75" />
           <span class="text-[10px] opacity-60">▾</span>
         </button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item v-for="item in canvases" :key="item.id" :command="item.id">
+        <template #overlay>
+          <a-menu @click="handleSwitchCanvas">
+            <a-menu-item v-for="item in canvases" :key="item.id">
               <div class="flex w-48 items-center justify-between gap-2 text-xs">
                 <span class="truncate" :class="current?.id === item.id ? 'font-semibold' : ''">{{ item.title }}</span>
                 <span class="text-[10px] opacity-50">v{{ item.revision }}</span>
               </div>
-            </el-dropdown-item>
-            <el-dropdown-item divided command="__new__">+ 新建空白画布</el-dropdown-item>
-          </el-dropdown-menu>
+            </a-menu-item>
+            <a-menu-divider />
+            <a-menu-item key="__new__">+ 新建空白画布</a-menu-item>
+          </a-menu>
         </template>
-      </el-dropdown>
+      </a-dropdown>
 
       <div class="h-3.5 w-px bg-[var(--app-surface-border)]" />
 
@@ -62,37 +63,37 @@
 
     <!-- 3. 左侧居中竖排悬浮工具条（1:1 对标 OwlviewPro 左侧胶囊） -->
     <div class="owl-chrome-pill absolute left-4 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-2 px-1.5 py-2">
-      <el-popover placement="right-start" :width="216" trigger="click">
-        <template #reference>
-          <button
-            type="button"
-            title="添加节点"
-            class="owl-add-fab"
-            :style="isDark ? { background: '#ffffff', color: '#0a0a0a' } : { background: '#1677ff', color: '#ffffff' }"
-          >
-            <PlusOutlined />
-          </button>
+      <a-popover placement="rightTop" :trigger="['click']" :overlay-style="{ width: '216px' }">
+        <template #content>
+          <div class="space-y-1 p-0.5 text-xs">
+            <div class="px-2 py-1 text-[11px] text-[var(--app-text-muted)]">添加节点到画布</div>
+            <div class="owl-menu-row" @click="addNode('image_gen', '图片')">
+              <span class="flex items-center gap-2"><PictureOutlined />图片生成</span>
+              <span class="opacity-50">{{ canvasNodePoints }} 点</span>
+            </div>
+            <div class="owl-menu-row" @click="addNode('video_gen', '视频')">
+              <span class="flex items-center gap-2"><VideoCameraOutlined />视频生成</span>
+              <span class="opacity-50">{{ canvasVideoPoints }} 点</span>
+            </div>
+            <div class="owl-menu-row" @click="addNode('product', '商品')">
+              <span class="flex items-center gap-2"><ShoppingOutlined />商品货盘</span>
+              <span class="opacity-50">选品带图</span>
+            </div>
+            <div class="owl-menu-row" @click="addNode('asset', '文本 / 素材')">
+              <span class="flex items-center gap-2"><FileTextOutlined />文本 / 素材</span>
+              <span class="opacity-50">脚本/文件</span>
+            </div>
+          </div>
         </template>
-        <div class="space-y-1 p-0.5 text-xs">
-          <div class="px-2 py-1 text-[11px] text-[var(--app-text-muted)]">添加节点到画布</div>
-          <div class="owl-menu-row" @click="addNode('image_gen', '图片')">
-            <span class="flex items-center gap-2"><PictureOutlined />图片生成</span>
-            <span class="opacity-50">{{ canvasNodePoints }} 点</span>
-          </div>
-          <div class="owl-menu-row" @click="addNode('video_gen', '视频')">
-            <span class="flex items-center gap-2"><VideoCameraOutlined />视频生成</span>
-            <span class="opacity-50">{{ canvasVideoPoints }} 点</span>
-          </div>
-          <div class="owl-menu-row" @click="addNode('product', '商品')">
-            <span class="flex items-center gap-2"><ShoppingOutlined />商品货盘</span>
-            <span class="opacity-50">选品带图</span>
-          </div>
-          <div class="owl-menu-row" @click="addNode('asset', '文本 / 素材')">
-            <span class="flex items-center gap-2"><FileTextOutlined />文本 / 素材</span>
-            <span class="opacity-50">脚本/文件</span>
-          </div>
-        </div>
-      </el-popover>
+        <button
+          type="button"
+          title="添加节点"
+          class="owl-add-fab"
+          :style="isDark ? { background: '#ffffff', color: '#0a0a0a' } : { background: '#1677ff', color: '#ffffff' }"
+        >
+          <PlusOutlined />
+        </button>
+      </a-popover>
 
       <div class="h-px w-5 bg-[var(--app-surface-border)]" />
 
@@ -431,7 +432,7 @@ import { Background } from '@vue-flow/background';
 import { Controls } from '@vue-flow/controls';
 import { VueFlow, type Connection, type Edge, type Node, type NodeMouseEvent } from '@vue-flow/core';
 import { MiniMap } from '@vue-flow/minimap';
-import { ElMessage } from 'element-plus';
+import { message } from 'ant-design-vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   createCanvas,
@@ -614,12 +615,13 @@ const selectCanvas = (item: CanvasVO) => {
   void loadTasks(item.id);
 };
 
-const handleSwitchCanvas = (cmd: string | number) => {
-  if (cmd === '__new__') {
+// a-menu 的 click 回调签名为 { key, keyPath, item, domEvent }，key 即原 el-dropdown 的 command
+const handleSwitchCanvas = ({ key }: { key: string | number }) => {
+  if (key === '__new__') {
     void handleCreate();
     return;
   }
-  const found = canvases.value.find((c) => c.id === cmd);
+  const found = canvases.value.find((c) => c.id === key);
   if (found) selectCanvas(found);
 };
 
@@ -788,7 +790,7 @@ const handleDockFileChange = async (event: Event) => {
     const res = await uploadOss(fd);
     if (res.data?.url) {
       selectedNode.value.data.imageUrl = res.data.url;
-      ElMessage.success('上传成功');
+      message.success('上传成功');
     }
   } finally {
     dockUploading.value = false;
@@ -798,7 +800,7 @@ const handleDockFileChange = async (event: Event) => {
 
 const handleCreate = async () => {
   const res = await createCanvas(`未命名画布 ${canvases.value.length + 1}`, JSON.stringify({ nodes: [], edges: [] }));
-  ElMessage.success('已新建画布');
+  message.success('已新建画布');
   await loadList();
   if (res.data) selectCanvas(res.data);
 };
@@ -812,7 +814,7 @@ const handleSave = async () => {
   try {
     const res = await saveCanvasGraph(current.value.id, current.value.title, serializeGraph());
     if (res.data) current.value = res.data;
-    ElMessage.success(`已保存 v${current.value?.revision ?? 1}`);
+    message.success(`已保存 v${current.value?.revision ?? 1}`);
     await loadList();
   } finally {
     saving.value = false;
@@ -826,7 +828,7 @@ const handleRunNode = async (nodeId: string) => {
   if (!node) return;
   const prompt = node.data?.prompt?.trim() ?? '';
   if (!prompt) {
-    ElMessage.warning('请先在下方输入提示词');
+    message.warning('请先在下方输入提示词');
     return;
   }
   const effectiveImage = node.data?.imageUrl?.trim() || resolveUpstreamImage(node.id);
@@ -838,7 +840,7 @@ const handleRunNode = async (nodeId: string) => {
       prompt,
       imageUrl: effectiveImage
     });
-    ElMessage.success('已提交节点生成任务');
+    message.success('已提交节点生成任务');
     await loadTasks(current.value.id);
   } finally {
     runningNodeId.value = null;
@@ -864,7 +866,7 @@ const handleRunPipeline = async () => {
   const imageNodes = flowNodes.value.filter((n) => n.type === 'image_gen' && n.data?.prompt?.trim());
   const videoNodes = flowNodes.value.filter((n) => n.type === 'video_gen' && n.data?.prompt?.trim());
   if (imageNodes.length === 0 && videoNodes.length === 0) {
-    ElMessage.warning('请先填写至少一个生图/生视频节点提示词');
+    message.warning('请先填写至少一个生图/生视频节点提示词');
     return;
   }
   runningAll.value = true;
@@ -883,7 +885,7 @@ const handleRunPipeline = async () => {
         });
       }
       if (videoNodes.length > 0) {
-        ElMessage.info(`已提交 ${imageNodes.length} 个生图节点，等待上游完成后自动触发下游生视频...`);
+        message.info(`已提交 ${imageNodes.length} 个生图节点，等待上游完成后自动触发下游生视频...`);
         await waitNodesTerminal(
           cid,
           imageNodes.map((n) => n.id)
@@ -900,7 +902,7 @@ const handleRunPipeline = async () => {
         imageUrl: effectiveImage
       });
     }
-    ElMessage.success(`串行流水线已提交完毕（生图 ${imageNodes.length} + 生视频 ${videoNodes.length}）`);
+    message.success(`串行流水线已提交完毕（生图 ${imageNodes.length} + 生视频 ${videoNodes.length}）`);
     await loadTasks(cid);
   } finally {
     runningAll.value = false;

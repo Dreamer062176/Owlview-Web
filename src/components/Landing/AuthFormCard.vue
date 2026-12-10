@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="auth-card" :class="{ 'is-stage-dark': darkStage }">
     <div v-if="showHeader" class="card-head">
       <h2 class="card-title">{{ activeMode === 'login' ? '登录' : `加入 ${brandTitle}` }}</h2>
@@ -220,7 +220,7 @@ const props = withDefaults(
     showHeader: true,
     allowRegister: true,
     brandTitleOverride: '',
-    redirectPath: '/mkt/home',
+    redirectPath: '/mkt-workbench/home',
     carryIdea: ''
   }
 );
@@ -340,7 +340,7 @@ const handleLogin = () => {
     if (!err) {
       loading.value = false;
       emit('success');
-      const target = props.redirectPath && props.redirectPath !== '/' ? props.redirectPath : '/mkt/home';
+      const target = props.redirectPath && props.redirectPath !== '/' ? props.redirectPath : '/mkt-workbench/home';
       await router.push(target);
     } else {
       loading.value = false;

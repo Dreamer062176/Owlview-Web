@@ -91,6 +91,7 @@ export interface AiStudioOptionsVO {
   platforms: PlatformTypeVO[];
   angles: AiAngleOption[];
   textModels: AiModelVO[];
+  imageModels?: AiModelVO[];
   videoModels: AiModelVO[];
 }
 
@@ -177,6 +178,10 @@ export interface CreateAiProjectBO {
   textModel?: string;
   videoModel?: string;
   description: string;
+  /** 出片分辨率（720p / 1080p） */
+  resolution?: string;
+  /** 出片时长（秒） */
+  duration?: number;
 }
 
 // --- 系统后台 /mkt/admin/ai ---

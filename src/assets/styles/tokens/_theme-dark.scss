@@ -161,6 +161,8 @@ html.dark {
   --app-shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.65);
   --app-surface-bg: #141414;
   --app-surface-border: rgba(255, 255, 255, 0.08);
+  // 弱填充：用于表头、卡片内嵌小区域等次级背景
+  --app-fill-weak: rgba(255, 255, 255, 0.06);
   --app-shell-bg: #0a0a0a;
   --app-shell-spot-1: transparent;
   --app-shell-spot-2: transparent;
@@ -171,6 +173,9 @@ html.dark {
   --app-accent-soft: rgba(245, 158, 11, 0.12);
   --app-accent-strong: #f59e0b;
   --app-credit: #fbbf24;
+  --app-success: #4ade80;
+  --app-success-soft: rgba(74, 222, 128, 0.16);
+  --app-warning-soft: rgba(245, 158, 11, 0.16);
   --app-beam: #f59e0b;
   --canvas-bg: #0a0a0a;
   --canvas-dot: rgba(255, 255, 255, 0.14);

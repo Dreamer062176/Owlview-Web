@@ -1,4 +1,4 @@
-import { to as tos } from 'await-to-js';
+﻿import { to as tos } from 'await-to-js';
 import { ElMessage } from 'element-plus/es';
 import * as NProgressModule from 'nprogress';
 import 'nprogress/nprogress.css';
@@ -26,7 +26,7 @@ router.beforeEach(async (to, from) => {
     /* has token*/
     if (to.path === '/login' || to.path === '/') {
       NProgress.done();
-      return { path: '/mkt/home' };
+      return { path: '/mkt-workbench/home' };
     } else if (isWhiteList(to.path)) {
       return true;
     } else {

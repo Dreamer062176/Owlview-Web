@@ -16,9 +16,17 @@
             :data-source="filteredRows"
             :loading="loading"
             :pagination="paginationConfig"
+            :scroll="{ x: 1100 }"
             row-key="id"
             @change="handleTableChange"
           >
+            <template #emptyText>
+              <EmptyState
+                compact
+                title="暂无发布任务"
+                description="在 AI 成片里点「直发并挂小黄车」，任务会出现在这里"
+              />
+            </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status'">
                 <a-tag :color="statusColor[record.status] ?? 'default'">
@@ -89,6 +97,7 @@ import { message } from 'ant-design-vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { listCalendarPublishJobs } from '@/api/mkt/m3';
+import EmptyState from '@/components/mkt/EmptyState.vue';
 import {
   exportPublishJob,
   markPublishCartAttached,

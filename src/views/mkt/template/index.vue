@@ -136,7 +136,7 @@
           <template v-else-if="column.key === 'actions'">
             <a-space v-if="record.resultUrl">
               <a-button type="link" size="small" @click="openPreview(record)">预览视频</a-button>
-              <a-button type="link" size="small" @click="openPublish(record)">直发挂车</a-button>
+              <a-button v-if="publishEnabled" type="link" size="small" @click="openPublish(record)">直发挂车</a-button>
             </a-space>
             <span v-else class="text-xs opacity-45">待完成</span>
           </template>
@@ -235,6 +235,8 @@ const previewVisible = ref(false);
 const previewJob = ref<RenderJobVO | null>(null);
 const publishVisible = ref(false);
 const publishJob = ref<RenderJobVO | null>(null);
+// P0 只做 AI 生成与下载，发布入口统一隐藏（接口与组件保留）
+const publishEnabled = false;
 
 const form = reactive({
   templateId: undefined as number | undefined,

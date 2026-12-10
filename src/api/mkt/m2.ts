@@ -55,7 +55,18 @@ export interface GenAssetVO {
   prompt: string;
   resultUrl: string;
   status: string;
+  sessionId?: string;
   createTime: string;
+}
+
+export interface ToolGenerateResult {
+  sessionId: string;
+  mode: string;
+  modelKey: string;
+  aspectRatio: string;
+  taskIds: number[];
+  recordIds: number[];
+  records: GenAssetVO[];
 }
 
 export interface TeamMemberVO {
@@ -142,7 +153,15 @@ export const generateToolAsset = (data: {
   modelKey?: string;
   prompt: string;
   refImageUrl?: string;
-}): AxiosPromise<GenAssetVO> => request({ url: '/mkt/tool/generate', method: 'post', data });
+  refImageUrls?: string[];
+  sessionId?: string;
+  mode?: string;
+  aspectRatio?: string;
+  duration?: number;
+  count?: number;
+  negativePrompt?: string;
+  parentAssetId?: number;
+}): AxiosPromise<ToolGenerateResult> => request({ url: '/mkt/tool/generate', method: 'post', data });
 
 export interface MktUserProfileVO {
   userId?: number;

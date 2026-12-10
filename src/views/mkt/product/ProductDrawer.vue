@@ -1,135 +1,132 @@
 <template>
-  <el-drawer
-    :model-value="visible"
+  <DrawerShell
+    :open="visible"
     :title="isEdit ? '编辑商品' : '新建商品'"
-    size="680px"
-    destroy-on-close
-    @update:model-value="emit('update:visible', $event)"
+    :width="680"
+    confirm-text="保存商品"
+    :confirm-loading="submitting"
+    @update:open="emit('update:visible', $event)"
+    @confirm="handleSubmit"
   >
-    <div class="mb-4 rounded bg-gray-50 p-3">
-      <div class="mb-2 text-xs text-gray-600">粘贴商品链接快速抓取（抓取失败可直接手填）</div>
+    <div class="rounded-[var(--app-radius-control)] bg-[var(--app-fill-weak)] p-3">
+      <div class="mb-2 text-xs text-[var(--app-text-muted)]">粘贴商品链接快速抓取（抓取失败可直接手填）</div>
       <div class="flex gap-2">
-        <el-input v-model="scrapeUrlInput" placeholder="https://..." clearable />
-        <el-button type="primary" plain :loading="scraping" @click="handleScrape">抓取</el-button>
+        <a-input v-model:value="scrapeUrlInput" placeholder="https://..." allow-clear />
+        <a-button type="primary" ghost :loading="scraping" @click="handleScrape">抓取</a-button>
       </div>
     </div>
 
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="105px">
-      <el-divider content-position="left">基本信息</el-divider>
-      <el-form-item label="商品类型" prop="productType">
-        <el-radio-group v-model="form.productType">
-          <el-radio value="goods">实物商品</el-radio>
-          <el-radio value="group_deal">团购套餐</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item label="类目" prop="category">
-        <el-select v-model="form.category" class="w-full">
-          <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="商品标题" prop="title">
-        <el-input v-model="form.title" maxlength="200" show-word-limit placeholder="请输入商品标题" />
-      </el-form-item>
-      <el-form-item label="价格（元）">
-        <el-input-number v-model="priceYuan" :min="0" :precision="2" :step="1" class="w-48" />
-      </el-form-item>
-      <el-form-item label="商品主图">
+    <a-form ref="formRef" :model="form" :rules="rules" :label-col="{ span: 5 }" :wrapper-col="{ span: 19 }">
+      <a-divider orientation="left">基本信息</a-divider>
+      <a-form-item label="商品类型" name="productType">
+        <a-radio-group v-model:value="form.productType">
+          <a-radio value="goods">实物商品</a-radio>
+          <a-radio value="group_deal">团购套餐</a-radio>
+        </a-radio-group>
+      </a-form-item>
+      <a-form-item label="类目" name="category">
+        <a-select v-model:value="form.category" :options="categoryOptions" class="w-full" />
+      </a-form-item>
+      <a-form-item label="商品标题" name="title">
+        <a-input v-model:value="form.title" :maxlength="200" show-count placeholder="请输入商品标题" />
+      </a-form-item>
+      <a-form-item label="价格（元）">
+        <a-input-number v-model:value="priceYuan" :min="0" :precision="2" :step="1" class="w-[200px]" />
+      </a-form-item>
+      <a-form-item label="商品主图">
         <div class="w-full space-y-2">
           <div class="flex gap-2">
-            <el-input v-model="form.coverUrl" placeholder="输入主图链接、链接抓取回填或右侧直接上传" />
-            <el-upload :show-file-list="false" :http-request="handleUploadCover" accept="image/*">
-              <el-button :loading="uploadingCover">上传主图</el-button>
-            </el-upload>
+            <a-input v-model:value="form.coverUrl" placeholder="输入主图链接、链接抓取回填或右侧直接上传" />
+            <a-upload :show-upload-list="false" :custom-request="handleUploadCover" accept="image/*">
+              <a-button :loading="uploadingCover">上传主图</a-button>
+            </a-upload>
           </div>
-          <el-image
+          <a-image
             v-if="form.coverUrl"
             :src="form.coverUrl"
-            :preview-src-list="[form.coverUrl]"
-            fit="cover"
-            class="h-28 w-28 rounded-lg border"
+            :width="112"
+            :height="112"
+            class="overflow-hidden rounded-[var(--app-radius-control)] border"
           />
         </div>
-      </el-form-item>
-      <el-form-item label="核心卖点">
-        <el-input v-model="form.sellingPoints" type="textarea" :rows="3" placeholder="材质、功效、促销点等" />
-      </el-form-item>
-      <el-form-item label="可见性">
-        <el-radio-group v-model="form.visibility">
-          <el-radio value="team">团队可见</el-radio>
-          <el-radio value="self">仅本人可见</el-radio>
-        </el-radio-group>
-      </el-form-item>
+      </a-form-item>
+      <a-form-item label="核心卖点">
+        <a-textarea v-model:value="form.sellingPoints" :rows="3" placeholder="材质、功效、促销点等" />
+      </a-form-item>
+      <a-form-item label="可见性">
+        <a-radio-group v-model:value="form.visibility">
+          <a-radio value="team">团队可见</a-radio>
+          <a-radio value="self">仅本人可见</a-radio>
+        </a-radio-group>
+      </a-form-item>
 
       <template v-if="form.productType === 'group_deal'">
-        <el-divider content-position="left">团购套餐信息</el-divider>
-        <el-form-item label="门店名称">
-          <el-input v-model="dealInfo.storeName" placeholder="如：XX火锅（朝阳大悦城店）" />
-        </el-form-item>
-        <el-form-item label="门店地址">
-          <el-input v-model="dealInfo.storeAddress" placeholder="省市区与详细地址" />
-        </el-form-item>
-        <el-form-item label="套餐内容">
-          <el-input v-model="dealInfo.packageItems" type="textarea" :rows="2" placeholder="包含菜品/服务明细" />
-        </el-form-item>
-        <el-form-item label="核销有效期">
-          <el-input v-model="dealInfo.validPeriod" placeholder="如：购买后 30 天内有效" />
-        </el-form-item>
+        <a-divider orientation="left">团购套餐信息</a-divider>
+        <a-form-item label="门店名称">
+          <a-input v-model:value="dealInfo.storeName" placeholder="如：XX火锅（朝阳大悦城店）" />
+        </a-form-item>
+        <a-form-item label="门店地址">
+          <a-input v-model:value="dealInfo.storeAddress" placeholder="省市区与详细地址" />
+        </a-form-item>
+        <a-form-item label="套餐内容">
+          <a-textarea v-model:value="dealInfo.packageItems" :rows="2" placeholder="包含菜品/服务明细" />
+        </a-form-item>
+        <a-form-item label="核销有效期">
+          <a-input v-model:value="dealInfo.validPeriod" placeholder="如：购买后 30 天内有效" />
+        </a-form-item>
       </template>
 
-      <el-divider content-position="left">
+      <a-divider orientation="left">
         <span>平台挂车与货盘 ID</span>
-        <el-button link type="primary" size="small" class="ml-2" @click="itemIdGuideVisible = true">
-          如何获取 item_id？
-        </el-button>
-      </el-divider>
+        <a-button type="link" size="small" class="ml-2" @click="itemIdGuideVisible = true">如何获取 item_id？</a-button>
+      </a-divider>
       <div class="space-y-3">
         <div
           v-for="(link, idx) in form.links"
           :key="idx"
-          class="rounded border border-gray-200 p-3 space-y-2"
+          class="space-y-2 rounded-[var(--app-radius-control)] border border-[var(--app-surface-border)] p-3"
         >
           <div class="flex items-center justify-between gap-2">
-            <el-select v-model="link.platform" placeholder="选择投放平台" class="w-48" @change="onPlatformChange(link)">
-              <el-option
-                v-for="plt in enabledPlatforms"
-                :key="plt.platformKey"
-                :label="plt.name"
-                :value="plt.platformKey"
-              />
-            </el-select>
-            <el-tag v-if="platformMap[link.platform]?.attachCart" type="success" size="small">
+            <a-select
+              v-model:value="link.platform"
+              placeholder="选择投放平台"
+              :options="platformOptions"
+              class="w-[200px]"
+              @change="onPlatformChange(link)"
+            />
+            <a-tag v-if="platformMap[link.platform]?.attachCart" color="success">
               支持{{ platformMap[link.platform]?.cartLabel || '挂车' }}
-            </el-tag>
-            <el-button link type="danger" @click="form.links.splice(idx, 1)">移除</el-button>
+            </a-tag>
+            <a-button type="link" danger @click="form.links.splice(idx, 1)">移除</a-button>
           </div>
-          <el-input v-model="link.itemId" placeholder="平台商品 item_id（挂小黄车主键）" />
+          <a-input v-model:value="link.itemId" placeholder="平台商品 item_id（挂小黄车主键）" />
           <div class="grid grid-cols-2 gap-2">
-            <el-input v-model="link.shopId" placeholder="店铺 / 橱窗 shop_id（选填）" />
-            <el-input v-model="link.url" placeholder="平台商品链接 URL（选填）" />
+            <a-input v-model:value="link.shopId" placeholder="店铺 / 橱窗 shop_id（选填）" />
+            <a-input v-model:value="link.url" placeholder="平台商品链接 URL（选填）" />
           </div>
           <div
             v-for="field in platformMap[link.platform]?.extraFields ?? []"
             :key="field.key"
             class="flex items-center gap-2"
           >
-            <span class="w-28 text-xs text-gray-600">
+            <span class="w-28 text-xs text-[var(--app-text-muted)]">
               {{ field.label }}<span v-if="field.required" class="text-red-500">*</span>
             </span>
-            <el-input v-model="link.extra[field.key]" :placeholder="`请输入${field.label}`" />
+            <a-input v-model:value="link.extra[field.key]" :placeholder="`请输入${field.label}`" />
           </div>
         </div>
-        <el-button size="small" @click="addPlatformLink">+ 添加投放平台链接</el-button>
+        <a-button size="small" @click="addPlatformLink">+ 添加投放平台链接</a-button>
       </div>
-    </el-form>
+    </a-form>
 
-    <template #footer>
-      <el-button @click="emit('update:visible', false)">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">保存商品</el-button>
-    </template>
-
-    <el-dialog v-model="itemIdGuideVisible" title="如何获取平台商品 item_id？" width="520px" append-to-body>
+    <a-modal
+      v-model:open="itemIdGuideVisible"
+      title="如何获取平台商品 item_id？"
+      :width="520"
+      :footer="null"
+    >
       <div class="space-y-3 text-sm leading-6">
-        <div class="rounded bg-blue-50 p-3 text-xs text-blue-700">
+        <div class="rounded-[var(--app-radius-control)] bg-[var(--app-accent-soft)] p-3 text-xs text-[var(--app-accent-strong)]">
           <strong>item_id</strong> 是挂小黄车/商品卡的唯一主键。未填写时仍可先生成成片与导出素材包，后续再补填。
         </div>
         <div>
@@ -150,16 +147,17 @@
         </div>
       </div>
       <template #footer>
-        <el-button type="primary" @click="itemIdGuideVisible = false">我知道了</el-button>
+        <a-button type="primary" @click="itemIdGuideVisible = false">我知道了</a-button>
       </template>
-    </el-dialog>
-  </el-drawer>
+    </a-modal>
+  </DrawerShell>
 </template>
 
 <script setup lang="ts">
-import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus';
-import { ElMessage } from 'element-plus';
+import type { FormInstance } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 import { computed, reactive, ref, watch } from 'vue';
+import DrawerShell from '@/components/mkt/DrawerShell.vue';
 import { createProduct, scrapeProductUrl, updateProduct } from '@/api/mkt/product';
 import { uploadOss } from '@/api/system/oss';
 import type {
@@ -196,14 +194,14 @@ const scraping = ref(false);
 const uploadingCover = ref(false);
 const itemIdGuideVisible = ref(false);
 
-const handleUploadCover = async (opt: UploadRequestOptions) => {
+const handleUploadCover = async (opt: { file: any }) => {
   uploadingCover.value = true;
   try {
     const fd = new FormData();
     fd.append('file', opt.file);
     const res = await uploadOss(fd);
     form.coverUrl = res.data?.url ?? '';
-    ElMessage.success('商品主图上传成功');
+    message.success('商品主图上传成功');
   } finally {
     uploadingCover.value = false;
   }
@@ -244,7 +242,11 @@ const platformMap = computed<Record<string, PlatformTypeVO>>(() => {
   return map;
 });
 
-const rules: FormRules<ProductBO> = {
+const platformOptions = computed(() =>
+  props.enabledPlatforms.map((item) => ({ label: item.name, value: item.platformKey }))
+);
+
+const rules = {
   productType: [{ required: true, message: '请选择商品类型', trigger: 'change' }],
   category: [{ required: true, message: '请选择类目', trigger: 'change' }],
   title: [{ required: true, message: '请输入商品标题', trigger: 'blur' }]
@@ -301,7 +303,7 @@ const onPlatformChange = (link: ProductLinkItem) => {
 
 const handleScrape = async () => {
   if (!scrapeUrlInput.value.trim()) {
-    ElMessage.warning('请先粘贴商品链接');
+    message.warning('请先粘贴商品链接');
     return;
   }
   scraping.value = true;
@@ -314,9 +316,9 @@ const handleScrape = async () => {
       if (data.coverUrl) form.coverUrl = data.coverUrl;
       if (data.description && !form.sellingPoints) form.sellingPoints = data.description;
       if (data.price !== undefined) priceYuan.value = Number((data.price / 100).toFixed(2));
-      ElMessage.success(data.message || '抓取成功');
+      message.success(data.message || '抓取成功');
     } else {
-      ElMessage.warning(data?.message || '未能提取商品信息，请手动填写');
+      message.warning(data?.message || '未能提取商品信息，请手动填写');
     }
   } finally {
     scraping.value = false;
@@ -341,10 +343,10 @@ const handleSubmit = async () => {
     };
     if (props.initialData) {
       await updateProduct(props.initialData.id, payload);
-      ElMessage.success('商品已更新');
+      message.success('商品已更新');
     } else {
       await createProduct(payload);
-      ElMessage.success('商品已创建');
+      message.success('商品已创建');
     }
     emit('update:visible', false);
     emit('saved');

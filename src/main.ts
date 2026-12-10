@@ -1,5 +1,4 @@
 import HighLight from '@highlightjs/vue-plugin';
-import Antd from 'ant-design-vue';
 import { ElDialog } from 'element-plus';
 import { createApp } from 'vue';
 import VxeUIPlugin, { VxeUI } from 'vxe-pc-ui';
@@ -31,7 +30,6 @@ ElDialog.props.closeOnClickModal.default = false;
 const app = createApp(App);
 
 app.use(HighLight);
-app.use(Antd);
 app.use(ElementIcons);
 app.use(store);
 app.use(router);

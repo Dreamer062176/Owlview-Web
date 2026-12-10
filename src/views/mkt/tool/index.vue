@@ -123,7 +123,7 @@
               </div>
               <div class="line-clamp-2">{{ rec.prompt }}</div>
               <a-space v-if="rec.resultUrl" class="pt-1">
-                <a-button v-if="isVideoTool(rec.toolKey)" size="small" type="primary" ghost @click="openPublish(rec)">
+                <a-button v-if="publishEnabled && isVideoTool(rec.toolKey)" size="small" type="primary" ghost @click="openPublish(rec)">
                   直发挂车
                 </a-button>
                 <a-button size="small" type="link" @click="openUrl(rec.resultUrl)">下载</a-button>
@@ -179,6 +179,8 @@ const uploading = ref(false);
 const submitting = ref(false);
 const records = ref<GenAssetVO[]>([]);
 const publishVisible = ref(false);
+// P0 只做 AI 生成与下载，发布入口统一隐藏（接口与组件保留）
+const publishEnabled = false;
 const publishRecord = ref<GenAssetVO | null>(null);
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 

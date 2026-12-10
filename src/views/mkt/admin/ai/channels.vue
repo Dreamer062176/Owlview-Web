@@ -10,7 +10,14 @@
             </div>
           </template>
           <el-table v-loading="loading" :data="channels" highlight-current-row border @current-change="selectChannel">
-            <el-table-column prop="name" label="渠道" />
+            <el-table-column label="渠道" min-width="150">
+              <template #default="{ row }">
+                <div class="flex items-center gap-1.5">
+                  <span>{{ row.name }}</span>
+                  <el-tag v-if="isBuiltin(row)" size="small" type="success" effect="plain">内置</el-tag>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column prop="pluginKey" label="插件" width="110" />
             <el-table-column label="探测" width="90" align="center">
               <template #default="{ row }">
@@ -21,7 +28,10 @@
             </el-table-column>
             <el-table-column label="操作" width="80" align="center">
               <template #default="{ row }">
-                <el-button link type="danger" @click.stop="handleDeleteChannel(row)">删除</el-button>
+                <el-tooltip v-if="isBuiltin(row)" content="产品内置渠道，只能停用；如需换地址请改 Base URL" placement="top">
+                  <span class="text-xs text-gray-400">受保护</span>
+                </el-tooltip>
+                <el-button v-else link type="danger" @click.stop="handleDeleteChannel(row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -38,6 +48,12 @@
               </el-button>
             </div>
           </template>
+          <div
+            v-if="currentChannel && isBuiltin(currentChannel) && !secrets.length"
+            class="mb-2 rounded bg-emerald-50 px-3 py-2 text-xs text-emerald-600"
+          >
+            内置 OW 通道已就绪：把 OW 控制台创建的 API Key 填入密钥池，保存后内置模型会自动开启，无需再手工建渠道。
+          </div>
           <el-table v-if="currentChannel" :data="secrets" border size="small">
             <el-table-column prop="secretName" label="密钥别名" />
             <el-table-column prop="weight" label="权重" width="80" />
@@ -179,6 +195,10 @@ const plugins = ref<AiPluginVO[]>([]);
 const currentChannel = ref<AiChannelVO | null>(null);
 const secrets = ref<AiSecretVO[]>([]);
 const models = ref<AiModelVO[]>([]);
+
+// 产品内置的 OW 通道（后端 MktOwBuiltinSeeder 建立）：前端只展示“内置”标识，删改由后端拦截
+const BUILTIN_CHANNEL_KEYS = ['ow-video', 'ow-image'];
+const isBuiltin = (row: AiChannelVO | null) => !!row && BUILTIN_CHANNEL_KEYS.includes(row.channelKey);
 
 const channelDialog = ref(false);
 const secretDialog = ref(false);

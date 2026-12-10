@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="owl-flow-node group relative select-none" :class="nodeWidthClass">
     <!-- 节点外部顶部极简标签（1:1 对标 OwlviewPro 参考图：图标 + 类型名 + 状态/删除） -->
     <div class="mb-2 flex items-center justify-between px-0.5 text-xs text-[var(--app-text-muted)]">
@@ -63,12 +63,11 @@
           controls
           class="nodrag h-full w-full object-contain bg-black"
         />
-        <el-image
+        <a-image
           v-else
           :src="previewMediaUrl"
-          :preview-src-list="[previewMediaUrl]"
-          fit="cover"
-          class="h-full w-full"
+          :preview="true"
+          class="owl-node-media"
         />
 
         <!-- 悬停悬浮操作条 -->
@@ -206,7 +205,7 @@ import {
   VideoCameraOutlined
 } from '@ant-design/icons-vue';
 import { Handle, Position } from '@vue-flow/core';
-import { ElMessage } from 'element-plus';
+import { message } from 'ant-design-vue';
 import { computed, ref } from 'vue';
 import type { CanvasNodeData, CanvasNodeType, CanvasTaskVO } from '@/api/mkt/m3';
 import { uploadOss } from '@/api/system/oss';
@@ -297,7 +296,7 @@ const handleFileChange = async (event: Event) => {
     const url = res.data?.url;
     if (url) {
       props.data.imageUrl = url;
-      ElMessage.success('上传成功');
+      message.success('上传成功');
     }
   } finally {
     uploading.value = false;
@@ -399,5 +398,23 @@ const handleFileChange = async (event: Event) => {
   font-size: 12px;
   line-height: 1;
   font-weight: 500;
+}
+
+// a-image 默认按图片原始尺寸展示，节点内需要铺满并裁切
+.owl-node-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  :deep(.ant-image) {
+    width: 100%;
+    height: 100%;
+  }
+
+  :deep(.ant-image-img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 </style>

@@ -105,6 +105,9 @@
               <el-dropdown-item v-if="settingsStore.showSettings" command="setLayout">
                 <span>{{ $t('navbar.layoutSetting') }}</span>
               </el-dropdown-item>
+              <el-dropdown-item command="help">
+                <span>帮助与反馈</span>
+              </el-dropdown-item>
               <el-dropdown-item divided command="logout">
                 <span>{{ $t('navbar.logout') }}</span>
               </el-dropdown-item>
@@ -113,6 +116,32 @@
         </el-dropdown>
       </div>
     </div>
+
+    <el-dialog v-model="helpVisible" title="帮助中心与问题反馈" width="600px" append-to-body>
+      <div class="space-y-4 text-sm leading-6">
+        <div>
+          <div class="font-semibold">1. 什么是 item_id？不填能不能出片？</div>
+          <div class="text-xs opacity-75">
+            item_id 是抖音小店/团购挂小黄车的商品主键。未填写时完全可以先上传商品图生成 AI 成片与导出素材包，后续再补填。
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold">2. 额度点怎么扣费？出片失败会退点吗？</div>
+          <div class="text-xs opacity-75">
+            提交耗点任务前先报价并冻结对应额度点，成功转实扣；若上游模型失败或渲染超时，系统 100% 自动原路退回冻结额度点。
+          </div>
+        </div>
+        <div>
+          <div class="font-semibold">3. 官方接口申请期间如何完成发布闭环？</div>
+          <div class="text-xs opacity-75">
+            点击「直发并挂小黄车」会自动触发降级指引：导出素材包 → 平台发布后点「标记已发」→ 手动挂车后点「标记已挂车」→ 在发布详情手动录入播放/成交数据，即可在看板和商品效果页复盘 ROI。
+          </div>
+        </div>
+        <div class="rounded bg-slate-50 p-3 text-xs">
+          遇到问题？请联系专属运营顾问，或在反馈时附上您的<strong>租户 ID、任务编号与报错截图</strong>以便快速定位。
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -259,10 +288,17 @@ const emits = defineEmits(['setLayout']);
 const setLayout = () => {
   emits('setLayout');
 };
+
+// 帮助与反馈：从首页移入头像菜单，避免首页堆砌入口
+const helpVisible = ref(false);
+const openHelp = () => {
+  helpVisible.value = true;
+};
 // 定义Command方法对象 通过key直接调用方法
 const commandMap: { [key: string]: any } = {
   setLayout,
-  logout
+  logout,
+  help: openHelp
 };
 const handleCommand = (command: string) => {
   // 判断是否存在该方法
@@ -402,6 +438,8 @@ const handleCommand = (command: string) => {
 
   .nav-context {
     min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: center;

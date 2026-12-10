@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <main class="cinema-stage">
     <ShowcaseStage :player="player" />
 
@@ -145,7 +145,7 @@ const props = withDefaults(
   {
     defaultOpen: false,
     defaultMode: 'login',
-    redirectPath: '/mkt/home'
+    redirectPath: '/mkt-workbench/home'
   }
 );
 

@@ -72,7 +72,7 @@
             <a-button :loading="scanning" @click="handleScan">合规扫描</a-button>
             <a-button @click="handleCopyAll">复制</a-button>
             <a-button type="dashed" :loading="saving" @click="handleSave">保存</a-button>
-            <a-button @click="publishVisible = true">带文案直发</a-button>
+            <a-button v-if="publishEnabled" @click="publishVisible = true">带文案直发</a-button>
           </a-space>
         </a-space>
       </div>
@@ -141,6 +141,8 @@ const scanning = ref(false);
 const saving = ref(false);
 const copyPoints = ref(5);
 const publishVisible = ref(false);
+// P0 只做 AI 生成与下载，发布入口统一隐藏（接口与组件保留）
+const publishEnabled = false;
 
 const form = reactive({
   productId: undefined as number | undefined,

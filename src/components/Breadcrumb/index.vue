@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <el-breadcrumb class="app-breadcrumb" separator="/">
     <transition-group name="breadcrumb">
       <el-breadcrumb-item v-for="(item, index) in levelList" :key="item.path">
@@ -36,9 +36,9 @@ const getBreadcrumb = () => {
     matched = route.matched.filter(item => item.meta && item.meta.title);
   }
   // 判断是否为首页
-  const hasHome = matched.some(item => item.path === '/mkt/home');
+  const hasHome = matched.some(item => item.path === '/mkt-workbench/home');
   if (!hasHome) {
-    matched = [{ path: '/mkt/home', meta: { title: '首页' } }].concat(matched);
+    matched = [{ path: '/mkt-workbench/home', meta: { title: '概览' } }].concat(matched);
   }
   levelList.value = matched.filter(item => item.meta && item.meta.title && item.meta.breadcrumb !== false);
 };
@@ -74,6 +74,8 @@ onMounted(() => {
 <style lang="scss" scoped>
 .app-breadcrumb.el-breadcrumb {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 13px;
   line-height: 1.2;
   margin-left: 4px;
@@ -84,9 +86,24 @@ onMounted(() => {
     font-weight: 500;
   }
 
+  // 窄视口下中文会被逐字断行成竖排，必须整体禁止换行
+  :deep(.el-breadcrumb__inner),
+  :deep(.el-breadcrumb__separator) {
+    white-space: nowrap;
+  }
+
   .no-redirect {
     color: var(--app-text-title);
     cursor: text;
+  }
+}
+
+// 空间不足时只保留当前页，避免面包屑与右侧操作区互相挤压
+@media (max-width: 900px) {
+  .app-breadcrumb.el-breadcrumb {
+    :deep(.el-breadcrumb__item:not(:last-child)) {
+      display: none;
+    }
   }
 }
 </style>

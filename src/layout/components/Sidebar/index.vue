@@ -34,7 +34,7 @@ const settingsStore = useSettingsStore();
 const permissionStore = usePermissionStore();
 const workspaceViewStore = useWorkspaceViewStore();
 
-const ADMIN_PATH_PREFIXES = ['/mkt-admin', '/mkt-ops', '/system', '/monitor', '/tool', '/workflow', '/demo'];
+const ADMIN_PATH_PREFIXES = ['/mkt-admin', '/system', '/monitor', '/tool', '/workflow', '/demo'];
 
 const sidebarRouters = computed<RouteRecordRaw[]>(() => {
   const all = permissionStore.getSidebarRoutes();

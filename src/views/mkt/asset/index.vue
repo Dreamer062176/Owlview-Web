@@ -69,8 +69,8 @@
                 </a-card-meta>
 
                 <template #actions>
-                  <a-button v-if="row.kind !== 'copy'" type="link" size="small" @click="openPublish(row)">直发</a-button>
-                  <a-button v-else type="link" size="small" @click="handleCopyTextAsset(row)">复制文案</a-button>
+                  <a-button v-if="publishEnabled && row.kind !== 'copy'" type="link" size="small" @click="openPublish(row)">直发</a-button>
+                  <a-button v-if="row.kind === 'copy'" type="link" size="small" @click="handleCopyTextAsset(row)">复制文案</a-button>
                   <a-button type="link" size="small" @click="handleShareAsset(row)">分享看稿</a-button>
                   <a-button v-if="row.url" type="link" size="small" @click="openUrl(resolveUrl(row.url))">下载</a-button>
                   <a-popconfirm title="确认删除该作品吗？" @confirm="handleDelete(row.id)">
@@ -96,7 +96,7 @@
                 <a-button v-if="record.kind === 'video' && record.url" type="link" size="small" @click="previewVideo(record)">
                   播放
                 </a-button>
-                <a-button type="link" size="small" @click="openPublish(record)">直发挂车</a-button>
+                <a-button v-if="publishEnabled" type="link" size="small" @click="openPublish(record)">直发挂车</a-button>
                 <a-popconfirm title="确认删除该作品吗？" @confirm="handleDelete(record.id)">
                   <a-button type="link" size="small" danger>删除</a-button>
                 </a-popconfirm>
@@ -131,7 +131,7 @@
       />
       <template #footer>
         <a-button @click="videoDialogVisible = false">关闭</a-button>
-        <a-button v-if="previewAsset" type="primary" @click="openPublish(previewAsset)">直发并挂小黄车</a-button>
+        <a-button v-if="previewAsset && publishEnabled" type="primary" @click="openPublish(previewAsset)">直发并挂小黄车</a-button>
       </template>
     </a-modal>
 
@@ -175,6 +175,8 @@ const total = ref(0);
 const pageNum = ref(1);
 const pageSize = 24;
 const publishVisible = ref(false);
+// P0 只做 AI 生成与下载，发布入口统一隐藏（接口与组件保留）
+const publishEnabled = false;
 const selectedAsset = ref<AssetVO | null>(null);
 const videoDialogVisible = ref(false);
 const previewAsset = ref<AssetVO | null>(null);

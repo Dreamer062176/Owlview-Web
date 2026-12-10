@@ -99,6 +99,13 @@ export interface DashboardOverviewVO {
   insightsReason: string;
 }
 
+export interface DashboardTrendVO {
+  dates: string[];
+  aiProjects: number[];
+  publishJobs: number[];
+  published: number[];
+}
+
 // 模板与音色
 export const listTemplates = (): AxiosPromise<TemplateVO[]> => request({ url: '/mkt/template/list', method: 'get' });
 export const listVoices = (): AxiosPromise<VoiceVO[]> => request({ url: '/mkt/template/voices', method: 'get' });
@@ -156,5 +163,7 @@ export const listCalendarPublishJobs = (): AxiosPromise<PublishJobVO[]> =>
   request({ url: '/mkt/publish/calendar', method: 'get' });
 export const getDashboardOverview = (): AxiosPromise<DashboardOverviewVO> =>
   request({ url: '/mkt/dashboard', method: 'get' });
+export const getDashboardTrend = (days = 7): AxiosPromise<DashboardTrendVO> =>
+  request({ url: '/mkt/dashboard/trend', method: 'get', params: { days } });
 export const getProductEffectOverview = (productId: number | string): AxiosPromise<ProductEffectVO> =>
   request({ url: `/mkt/dashboard/product/${productId}`, method: 'get' });

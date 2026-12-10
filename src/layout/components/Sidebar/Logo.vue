@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <div class="sidebar-logo-container" :class="{ collapse: collapse }">
     <transition :enter-active-class="animateConfig.logoAnimate.enter" mode="out-in">
-      <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/mkt/home">
+      <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/mkt-workbench/home">
         <span class="owl-mark">
           <span class="owl-beam" />
           <span class="owl-text">{{ logoMark }}</span>

@@ -58,6 +58,33 @@ export const constantRoutes: RouteRecordRaw[] = [
     hidden: true,
     meta: { title: '只读审稿预览' }
   },
+  // 菜单 v2 路径兜底：旧链接（书签、外部看板、历史消息里的地址）仍能落到新位置
+  {
+    path: '/mkt/home',
+    redirect: '/mkt-workbench/home',
+    hidden: true
+  },
+  {
+    path: '/mkt-ops/dashboard',
+    redirect: '/mkt-workbench/dashboard',
+    hidden: true
+  },
+  {
+    path: '/mkt-craft/:pathMatch(.*)*',
+    redirect: (to) => ({ path: `/mkt-asset/${String(to.params.pathMatch ?? '')}`.replace(/\/$/, '') }),
+    hidden: true
+  },
+  {
+    path: '/mkt-ops/:pathMatch(.*)*',
+    redirect: '/mkt-workbench/dashboard',
+    hidden: true
+  },
+  // 品牌套装在 v2 里从「设置」组上移到「资产」组，旧地址补一条兜底
+  {
+    path: '/mkt-settings/brand',
+    redirect: '/mkt-asset/brand',
+    hidden: true
+  },
   {
     path: '/:pathMatch(.*)*',
     component: () => import('@/views/error/404.vue'),

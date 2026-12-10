@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div id="tags-view-container" class="tags-view-container">
     <span v-if="canScrollLeft" class="tags-nav-btn tags-nav-btn--left" @click="scrollLeft">
       <el-icon><ArrowLeft /></el-icon>
@@ -181,7 +181,7 @@ const isFirstView = () => {
     return false;
   }
   try {
-    return tag.fullPath === '/mkt/home' || tag.fullPath === visitedViews.value[1]?.fullPath;
+    return tag.fullPath === '/mkt-workbench/home' || tag.fullPath === visitedViews.value[1]?.fullPath;
   } catch {
     return false;
   }
